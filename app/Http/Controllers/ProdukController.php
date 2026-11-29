@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\Kategori;
 use App\Models\Produk;
+use App\Support\PencarianKatalog;
 use Illuminate\Http\Request;
 
 class ProdukController extends Controller
 {
+    use PencarianKatalog;
+
     public function index(Request $request)
     {
         // Semua input dari URL divalidasi dulu
@@ -25,6 +28,7 @@ class ProdukController extends Controller
 
         $query = Produk::with('kategori')->where('harga', '<=', $maks);
 
+<<<<<<< HEAD
         if ($q !== '') {
             $query->where(function ($cari) use ($q) {
                 $pola = "%{$q}%";
@@ -33,6 +37,9 @@ class ProdukController extends Controller
                     ->orWhereRaw('LOWER(deskripsi) LIKE LOWER(?)', [$pola]);
             });
         }
+=======
+        $this->terapkanPencarian($query, $q);
+>>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
 
         if ($kategoriAktif) {
             $query->where('kategori_id', $kategoriAktif);
@@ -73,7 +80,7 @@ class ProdukController extends Controller
                 ->where('kategori_id', $produk->kategori_id)
                 ->whereKeyNot($produk->id)
                 ->orderByDesc('id')
-                ->limit(4)
+                ->limit(6)
                 ->get(),
             'favoritProdukIds' => $favoritProdukIds,
         ]);

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
+use App\Services\MidtransService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -40,6 +41,9 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
         Schema::create('pesanan_produk', function (Blueprint $table): void {
             $table->id();
             $table->string('kode')->unique();
+            $table->string('invoice_number')->nullable()->unique();
+            $table->string('snap_token')->nullable();
+            $table->string('midtrans_order_id')->nullable();
             $table->unsignedBigInteger('customer_id');
             $table->unsignedBigInteger('admin_id')->nullable();
             $table->date('tanggal_pesan');
@@ -49,7 +53,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
             $table->string('alamat_pengiriman');
             $table->unsignedInteger('total_bayar')->default(0);
             $table->unsignedInteger('ongkir')->default(0);
-            $table->string('status_pembayaran')->default('menunggu_bayar');
+            $table->string('status_pembayaran')->default('unpaid');
             $table->string('status_pesanan')->default('diproses');
             $table->string('bukti_bayar')->nullable();
         });
@@ -57,6 +61,9 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
         Schema::create('pesanan_jasa', function (Blueprint $table): void {
             $table->id();
             $table->string('kode')->unique();
+            $table->string('invoice_number')->nullable()->unique();
+            $table->string('snap_token')->nullable();
+            $table->string('midtrans_order_id')->nullable();
             $table->unsignedBigInteger('customer_id');
             $table->unsignedBigInteger('admin_id')->nullable();
             $table->date('tanggal_pesan');
@@ -65,7 +72,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
             $table->string('alamat_lokasi');
             $table->text('catatan')->nullable();
             $table->unsignedInteger('total_bayar')->default(0);
-            $table->string('status_pembayaran')->default('menunggu_bayar');
+            $table->string('status_pembayaran')->default('unpaid');
             $table->string('status_pesanan')->default('diproses');
             $table->string('bukti_bayar')->nullable();
         });
@@ -116,25 +123,24 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
         $this->assertDatabaseHas('pesanan_jasa', ['id' => $kemarin, 'status_pesanan' => 'diproses']);
     }
 
-    public function test_paid_waiting_verification_and_cod_orders_are_never_cancelled(): void
+    public function test_paid_failed_and_in_progress_orders_are_never_cancelled_by_command(): void
     {
         [$customer] = $this->buatCustomer('Tari Anggraini');
         $lama = $this->hariLalu(10);
 
-        $lunas = $this->buatPesananProduk($customer, 'PSN-P-310', 60000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'lunas']);
-        $verifikasi = $this->buatPesananProduk($customer, 'PSN-P-311', 60000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'menunggu_verifikasi']);
-        $cod = $this->buatPesananProduk($customer, 'PSN-P-312', 60000, ['tanggal_pesan' => $lama, 'metode_pembayaran' => 'cod']);
+        $lunas = $this->buatPesananProduk($customer, 'PSN-P-310', 60000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'paid']);
+        $gagal = $this->buatPesananProduk($customer, 'PSN-P-311', 60000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'failed']);
         $dikirim = $this->buatPesananProduk($customer, 'PSN-P-313', 60000, ['tanggal_pesan' => $lama, 'status_pesanan' => 'dikirim']);
-        $jasaLunas = $this->buatPesananJasa($customer, 'PSN-J-310', 80000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'lunas']);
-        $jasaCod = $this->buatPesananJasa($customer, 'PSN-J-311', 80000, ['tanggal_pesan' => $lama, 'metode_pembayaran' => 'cod']);
+        $jasaLunas = $this->buatPesananJasa($customer, 'PSN-J-310', 80000, ['tanggal_pesan' => $lama, 'status_pembayaran' => 'paid']);
+        $jasaJadwal = $this->buatPesananJasa($customer, 'PSN-J-311', 80000, ['tanggal_pesan' => $lama, 'status_pesanan' => 'dijadwalkan']);
 
         $this->artisan('pesanan:batalkan-kedaluwarsa')->assertSuccessful();
 
-        foreach ([$lunas, $verifikasi, $cod] as $id) {
+        foreach ([$lunas, $gagal] as $id) {
             $this->assertNotSame('dibatalkan', DB::table('pesanan_produk')->where('id', $id)->value('status_pesanan'));
         }
         $this->assertDatabaseHas('pesanan_produk', ['id' => $dikirim, 'status_pesanan' => 'dikirim']);
-        foreach ([$jasaLunas, $jasaCod] as $id) {
+        foreach ([$jasaLunas, $jasaJadwal] as $id) {
             $this->assertNotSame('dibatalkan', DB::table('pesanan_jasa')->where('id', $id)->value('status_pesanan'));
         }
     }
@@ -175,6 +181,109 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
         $this->artisan('pesanan:batalkan-kedaluwarsa', ['--hari' => 0])
             ->expectsOutputToContain('Nilai --hari minimal 1.')
             ->assertFailed();
+    }
+
+    public function test_order_with_settled_midtrans_is_marked_paid_and_not_cancelled(): void
+    {
+        [$customer] = $this->buatCustomer('Yuni Astuti');
+        $id = $this->buatPesananProduk($customer, 'PSN-P-350', 60000, [
+            'tanggal_pesan'     => $this->hariLalu(3),
+            'midtrans_order_id' => 'INV-20261026-YA01',
+        ]);
+
+        $this->artisan('pesanan:batalkan-kedaluwarsa')
+            ->expectsOutputToContain('Pesanan produk dibatalkan: 0')
+            ->assertSuccessful();
+
+        $pesanan = DB::table('pesanan_produk')->where('id', $id)->first();
+        $this->assertSame('paid', $pesanan->status_pembayaran);
+        $this->assertNotSame('dibatalkan', $pesanan->status_pesanan);
+    }
+
+    public function test_pending_midtrans_order_is_not_cancelled(): void
+    {
+        [$customer] = $this->buatCustomer('Zahra Nabila');
+        $id = $this->buatPesananProduk($customer, 'PSN-P-351', 60000, [
+            'tanggal_pesan'     => $this->hariLalu(3),
+            'midtrans_order_id' => 'INV-20261026-ZN01',
+        ]);
+
+        $this->mock(MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn([
+                'status_code'        => '201',
+                'order_id'           => 'INV-20261026-ZN01',
+                'transaction_status' => 'pending',
+                'fraud_status'       => 'accept',
+            ]);
+        });
+
+        $this->artisan('pesanan:batalkan-kedaluwarsa')
+            ->expectsOutputToContain('ditahan karena status Midtrans belum final: 1')
+            ->assertSuccessful();
+
+        $pesanan = DB::table('pesanan_produk')->where('id', $id)->first();
+        $this->assertSame('unpaid', $pesanan->status_pembayaran);
+        $this->assertSame('diproses', $pesanan->status_pesanan);
+    }
+
+    public function test_unused_snap_token_still_allows_cancellation(): void
+    {
+        [$customer] = $this->buatCustomer('Agus Setiawan');
+        $id = $this->buatPesananProduk($customer, 'PSN-P-352', 60000, [
+            'tanggal_pesan'     => $this->hariLalu(3),
+            'midtrans_order_id' => 'INV-20261026-AS01',
+        ]);
+
+        $this->mock(MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn([
+                'order_id'           => 'INV-20261026-AS01',
+                'transaction_status' => 'belum_ada',
+            ]);
+        });
+
+        $this->artisan('pesanan:batalkan-kedaluwarsa')
+            ->expectsOutputToContain('Pesanan produk dibatalkan: 1')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('pesanan_produk', ['id' => $id, 'status_pesanan' => 'dibatalkan']);
+    }
+
+    public function test_midtrans_api_failure_postpones_cancellation(): void
+    {
+        [$customer] = $this->buatCustomer('Bella Safitri');
+        $id = $this->buatPesananProduk($customer, 'PSN-P-353', 60000, [
+            'tanggal_pesan'     => $this->hariLalu(3),
+            'midtrans_order_id' => 'INV-20261026-BS01',
+        ]);
+
+        $this->mock(MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andThrow(new \RuntimeException('Koneksi gagal.'));
+        });
+
+        $this->artisan('pesanan:batalkan-kedaluwarsa')
+            ->expectsOutputToContain('ditahan karena status Midtrans belum final: 1')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('pesanan_produk', ['id' => $id, 'status_pesanan' => 'diproses']);
+    }
+
+    public function test_dry_run_does_not_call_midtrans(): void
+    {
+        [$customer] = $this->buatCustomer('Cindy Maharani');
+        $id = $this->buatPesananProduk($customer, 'PSN-P-354', 60000, [
+            'tanggal_pesan'     => $this->hariLalu(5),
+            'midtrans_order_id' => 'INV-20261026-CM01',
+        ]);
+
+        $this->mock(MidtransService::class, function ($mock): void {
+            $mock->shouldNotReceive('status');
+        });
+
+        $this->artisan('pesanan:batalkan-kedaluwarsa', ['--dry-run' => true])
+            ->expectsOutputToContain('Pesanan produk yang akan dibatalkan: 1')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('pesanan_produk', ['id' => $id, 'status_pesanan' => 'diproses']);
     }
 
     private function hariLalu(int $hari): string

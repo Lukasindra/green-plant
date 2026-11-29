@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananProduk;
-use Illuminate\Http\Request;
+use App\Services\ReservasiStokService;
+use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanPesanan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 
 class PesananController extends Controller
 {
@@ -28,38 +30,26 @@ class PesananController extends Controller
 
         $pesanan->load('detail.produk');
 
+        if (Schema::hasTable('riwayat_pesanan')) {
+            $pesanan->load('riwayat');
+        }
+
         return view('pesanan.show', compact('pesanan'));
     }
 
-    public function uploadBukti(Request $request, PesananProduk $pesanan)
+    public function invoice(PesananProduk $pesanan)
     {
-        Gate::authorize('uploadBukti', $pesanan);
+        Gate::authorize('view', $pesanan);
 
-        $request->validate([
-            // mimes memeriksa isi file, bukan sekadar ekstensi
-            'bukti_bayar' => ['required', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
-        ], [
-            'bukti_bayar.required' => 'Pilih file bukti pembayaran.',
-            'bukti_bayar.image'    => 'File harus berupa gambar.',
-            'bukti_bayar.mimes'    => 'Format yang diizinkan: JPG atau PNG.',
-            'bukti_bayar.max'      => 'Ukuran file maksimal 2 MB.',
+        $pesanan->load('detail.produk', 'customer.akun');
+
+        return view('invoice', [
+            'pesanan' => $pesanan,
+            'tipe'    => 'produk',
         ]);
-
-        // Disimpan di disk privat (tidak bisa dibuka lewat URL langsung), dengan nama acak
-        $path = $request->file('bukti_bayar')->store('bukti-bayar');
-
-        if ($pesanan->bukti_bayar && Storage::exists($pesanan->bukti_bayar)) {
-            Storage::delete($pesanan->bukti_bayar);
-        }
-
-        $pesanan->bukti_bayar       = $path;
-        $pesanan->status_pembayaran = 'menunggu_verifikasi';
-        $pesanan->save();
-
-        return back()->with('status', 'Bukti pembayaran terkirim. Admin akan memverifikasinya.');
     }
 
-    // Customer membatalkan pesanannya sendiri selama belum mengunggah bukti bayar.
+    // Customer membatalkan pesanannya sendiri selama pembayaran belum dikonfirmasi Midtrans.
     // Stok produk baru berkurang saat lunas, jadi tidak ada stok yang perlu dikembalikan.
     public function batalkan(PesananProduk $pesanan)
     {
@@ -68,18 +58,14 @@ class PesananController extends Controller
         $pesanan->status_pesanan = 'dibatalkan';
         $pesanan->save();
 
+        // Lepaskan stok yang ditahan saat checkout agar bisa dibeli pelanggan lain.
+        app(ReservasiStokService::class)->lepas($pesanan);
+
+        CatatanPesanan::catat($pesanan, 'dibatalkan', 'Dibatalkan oleh pelanggan.');
+        PemberitahuanPesanan::kirim($pesanan, 'dibatalkan', 'produk');
+
         return redirect()
             ->route('pesanan.show', $pesanan)
             ->with('status', "Pesanan {$pesanan->kode} berhasil dibatalkan.");
-    }
-
-    // Menampilkan bukti bayar: hanya pemilik pesanan dan admin
-    public function bukti(PesananProduk $pesanan)
-    {
-        Gate::authorize('view', $pesanan);
-
-        abort_if(! $pesanan->bukti_bayar || ! Storage::exists($pesanan->bukti_bayar), 404);
-
-        return Storage::response($pesanan->bukti_bayar);
     }
 }

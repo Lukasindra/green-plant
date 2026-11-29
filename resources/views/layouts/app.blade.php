@@ -37,7 +37,7 @@
     @endphp
 
     <header class="border-b border-gray-200 bg-white">
-        <div class="flex items-center justify-between gap-4 px-4 py-3">
+        <div class="mx-auto flex max-w-[90rem] items-center justify-between gap-4 px-4 py-3">
             <a href="{{ url('/') }}"><x-logo /></a>
 
             <nav class="hidden items-center gap-8 text-sm md:flex">
@@ -79,6 +79,7 @@
                         @if (auth()->user()->isKurir())
                             <a href="{{ route('kurir.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Tugas Antar</a>
                         @endif
+                        <a href="{{ route('profil.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Profil</a>
                         <span class="hidden max-w-32 truncate text-gray-700 md:inline">{{ auth()->user()->nama }}</span>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
@@ -131,6 +132,7 @@
                     @if (auth()->user()->isKurir())
                         <a href="{{ route('kurir.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Tugas Antar</a>
                     @endif
+                    <a href="{{ route('profil.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Profil Saya</a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="block w-full rounded-lg px-3 py-2.5 text-left text-sm text-red-600 transition hover:bg-red-50">Keluar</button>
@@ -143,19 +145,25 @@
         </nav>
     </div>
 
-    <main id="isi-utama" tabindex="-1" class="w-full flex-1 px-4 py-6 outline-none">
+    <main id="isi-utama" tabindex="-1" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 outline-none">
         @if (session('status'))
             <div class="mb-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') }}</div>
         @endif
         @if (session('error'))
             <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
         @endif
+        @if (session('info'))
+            <div class="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">{{ session('info') }}</div>
+        @endif
+        @if (session('peringatan'))
+            <div class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('peringatan') }}</div>
+        @endif
 
         @yield('isi')
     </main>
 
     <footer class="mt-8 bg-brand-900 text-brand-100">
-        <div class="px-4 py-8">
+        <div class="mx-auto max-w-[90rem] px-4 py-8">
             <div class="grid gap-8 sm:grid-cols-3">
                 <div>
                     <x-logo :terang="true" />
@@ -174,10 +182,11 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-brand-200">Metode Pembayaran</p>
                     <ul class="mt-3 flex flex-wrap gap-2">
-                        @foreach (config('toko.metode') as $namaMetode)
+                        @foreach (['QRIS', 'E-Wallet', 'Transfer Bank', 'Kartu'] as $namaMetode)
                             <li class="rounded-full border border-white/20 px-3 py-1 text-xs text-brand-100/90">{{ $namaMetode }}</li>
                         @endforeach
                     </ul>
+                    <p class="mt-2 text-xs text-brand-200/80">Diproses aman oleh Midtrans.</p>
                 </div>
             </div>
 
