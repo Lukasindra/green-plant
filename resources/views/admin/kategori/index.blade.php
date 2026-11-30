@@ -18,7 +18,7 @@
 
     <div class="flex flex-wrap items-center gap-2">
         @foreach ($tab as $kunci => $label)
-            <a href="{{ route('admin.kategori.index', $kunci ? ['tipe' => $kunci] : []) }}"
+            <a href="{{ route('admin.kategori.index', array_filter(['tipe' => $kunci, 'q' => $kata])) }}"
                @if ($tipe === $kunci) aria-current="page" @endif
                class="rounded-full px-4 py-1.5 text-sm font-medium {{ $tipe === $kunci ? 'bg-brand-700 text-white' : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
                 {{ $label }}
@@ -26,11 +26,18 @@
         @endforeach
     </div>
 
-    <x-panel>
+    <x-pencarian-admin rute="admin.kategori.index" label="Cari nama kategori" :kata="$kata" :filter="['tipe' => $tipe]" />
+
+        <x-panel>
         @if ($kategori->isEmpty())
             <div class="px-6 py-14 text-center">
-                <p class="font-semibold text-gray-800">Belum ada kategori.</p>
-                <a href="{{ route('admin.kategori.create') }}" class="mt-3 inline-flex text-sm font-semibold text-brand-800 hover:text-brand-900">Tambah kategori pertama</a>
+                @if ($kata !== '' || $tipe)
+                    <p class="font-semibold text-gray-800">Tidak ada kategori yang cocok dengan filter.</p>
+                    <x-button varian="outline" :href="route('admin.kategori.index')" class="mt-3">Reset Filter</x-button>
+                @else
+                    <p class="font-semibold text-gray-800">Belum ada kategori.</p>
+                    <x-button :href="route('admin.kategori.create')" class="mt-3">Tambah Kategori</x-button>
+                @endif
             </div>
         @else
             <div class="overflow-x-auto">

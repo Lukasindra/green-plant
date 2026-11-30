@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Kurir;
 use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
 use App\Models\PesananProduk;
+use App\Support\CatatanPesanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -65,6 +66,7 @@ class PengirimanController extends Controller
         }
 
         $pesanan->save();
+        CatatanPesanan::catat($pesanan, 'selesai', 'Pengantaran dikonfirmasi selesai oleh kurir.');
 
         return redirect()
             ->route('kurir.index')

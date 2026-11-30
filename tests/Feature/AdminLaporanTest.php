@@ -133,6 +133,27 @@ class AdminLaporanTest extends TestCase
             ->assertSee('Tidak ada pesanan pada periode ini.');
     }
 
+    public function test_ekspor_csv_memakai_periode_dan_mode_laporan_aktif(): void
+    {
+        $tanggal = now('Asia/Jakarta')->toDateString();
+        $admin = $this->createAccount('Admin Green Plant', 'admin');
+        $this->buatPesananProduk('PSN-P-CSV', 45000, [
+            'status_pembayaran' => 'unpaid',
+            'tanggal_pesan' => $tanggal,
+        ]);
+        $this->buatPesananJasa('PSN-J-DILUAR', 75000, [
+            'status_pembayaran' => 'paid',
+            'tanggal_pesan' => now('Asia/Jakarta')->subDay()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.laporan.index', [
+            'format' => 'csv', 'mode' => 'masuk', 'awal' => $tanggal, 'akhir' => $tanggal,
+        ]))->assertOk()->assertDownload("laporan-masuk-{$tanggal}-{$tanggal}.csv");
+
+        $this->assertStringContainsString("$tanggal,1,45000,0,0,45000", $response->streamedContent());
+        $this->assertStringNotContainsString('75000', $response->streamedContent());
+    }
+
     private function createAccount(string $name, string $role): Akun
     {
         $accountId = DB::table('akun')->insertGetId([

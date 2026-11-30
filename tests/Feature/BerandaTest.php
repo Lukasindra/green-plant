@@ -61,6 +61,43 @@ class BerandaTest extends TestCase
             ->assertSee('Perawatan Taman');
     }
 
+    public function test_public_pages_publish_canonical_open_graph_and_structured_data(): void
+    {
+        config(['app.url' => 'https://toko.example.test', 'toko.email_kontak' => 'toko@example.test']);
+
+        $this->get('/produk/1')->assertOk()
+            ->assertSee('<link rel="canonical" href="https://toko.example.test/produk/1">', false)
+            ->assertSee('<meta property="og:type" content="product">', false)
+            ->assertSee('"@type":"Product"', false)
+            ->assertSee('"priceCurrency":"IDR"', false)
+            ->assertSee('https:\/\/schema.org\/InStock', false);
+
+        $this->get('/produk?q=monstera')->assertOk()->assertSee('noindex,follow');
+        $this->get('/produk?page=2')->assertOk()
+            ->assertSee('<link rel="canonical" href="https://toko.example.test/produk?page=2">', false);
+        $this->get('/jasa/1')->assertOk()->assertSee('"@type":"Service"', false);
+        $this->get('/kontak')->assertOk()->assertSee('mailto:toko@example.test');
+        $this->get('/privasi')->assertOk()->assertSee('Kebijakan Privasi');
+        $this->get('/syarat')->assertOk()->assertSee('Syarat dan Ketentuan');
+        $this->get('/faq')->assertOk()->assertSee('<summary', false);
+    }
+
+    public function test_sitemap_lists_public_pages_and_current_catalog_only(): void
+    {
+        config(['app.url' => 'https://toko.example.test']);
+
+        $respons = $this->get('/sitemap.xml')->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+        $xml = simplexml_load_string($respons->streamedContent());
+        $url = array_map('strval', $xml->xpath('//*[local-name()="loc"]'));
+
+        $this->assertContains('https://toko.example.test/produk/1', $url);
+        $this->assertContains('https://toko.example.test/jasa/1', $url);
+        $this->assertContains('https://toko.example.test/faq', $url);
+        $this->assertNotContains('https://toko.example.test/keranjang', $url);
+        $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: https://toko.example.test/sitemap.xml');
+    }
+
     public function test_beranda_tetap_tampil_bila_tabel_katalog_belum_ada(): void
     {
         Schema::drop('produk');

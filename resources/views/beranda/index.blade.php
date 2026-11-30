@@ -4,24 +4,27 @@
 
 @section('isi')
 {{-- Hero --}}
-<section class="rounded-xl border border-brand-200 bg-brand-50 p-8 text-center text-brand-800 shadow-sm">
-    <span class="text-xs font-semibold uppercase tracking-widest text-brand-700">Green Plant</span>
-    <h1 class="mt-2 text-2xl font-bold text-brand-900">Taman impianmu dimulai di sini</h1>
-    <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-brand-800/80">
-        Tanaman pilihan siap dikirim ke rumahmu, plus layanan tukang taman profesional
-        untuk membuat, merawat, dan menjaga tamanmu tetap hijau.
-    </p>
-    <div class="mt-5 flex flex-wrap justify-center gap-3">
-        <a href="{{ route('produk.index') }}"
-            class="rounded-lg bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800">Jelajahi Produk</a>
-        <a href="{{ route('jasa.index') }}"
-            class="rounded-lg border border-brand-700/40 px-5 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-100">Lihat Jasa</a>
+<section class="grid overflow-hidden rounded-3xl border border-brand-200 bg-brand-50 md:grid-cols-2">
+    <div class="self-center p-6 sm:p-10 xl:p-16">
+        <h1 class="max-w-xl text-3xl font-bold leading-tight text-brand-900 sm:text-4xl xl:text-5xl">Tanaman hias dan jasa taman untuk rumahmu</h1>
+        <p class="mt-4 max-w-lg text-sm leading-relaxed text-gray-700 sm:text-base">
+            Pilih tanaman untuk ruangmu, atau pesan jasa pembuatan dan perawatan taman sesuai kebutuhan.
+        </p>
+        <div class="mt-6 flex flex-wrap gap-3">
+            <x-button href="{{ route('produk.index') }}">Jelajahi Produk</x-button>
+            <x-button href="{{ route('jasa.index') }}" varian="outline">Lihat Jasa</x-button>
+        </div>
     </div>
+    <img src="{{ asset('images/brand/green-plant-768.webp') }}"
+        srcset="{{ asset('images/brand/green-plant-480.webp') }} 480w, {{ asset('images/brand/green-plant-768.webp') }} 768w, {{ asset('images/brand/green-plant-1200.webp') }} 1200w"
+        sizes="(min-width: 1440px) 704px, (min-width: 768px) 50vw, 100vw"
+        width="768" height="512" alt="Monstera dan tanaman tropis dalam pot terakota"
+        class="aspect-[3/2] h-full w-full object-cover" fetchpriority="high">
 </section>
 
 {{-- Produk unggulan --}}
 <section class="mt-8" aria-label="Produk terbaru">
-    <div class="mb-4 flex items-center justify-between">
+    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 class="text-lg font-semibold">Produk Terbaru</h2>
         <a href="{{ route('produk.index') }}" class="text-sm font-medium text-brand-700 hover:underline">Lihat semua &rarr;</a>
     </div>
@@ -38,7 +41,7 @@
 
 {{-- Jasa unggulan --}}
 <section class="mt-8" aria-label="Jasa terbaru">
-    <div class="mb-4 flex items-center justify-between">
+    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 class="text-lg font-semibold">Jasa Kami</h2>
         <a href="{{ route('jasa.index') }}" class="text-sm font-medium text-brand-700 hover:underline">Lihat semua &rarr;</a>
     </div>
@@ -53,12 +56,22 @@
     @endif
 </section>
 
-{{-- Ajakan terakhir --}}
-<section class="mt-8 rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm">
-    <h2 class="text-base font-semibold">Butuh bantuan merawat taman?</h2>
-    <p class="mx-auto mt-1 max-w-xl text-sm text-gray-600">
-        Tim kami siap datang ke lokasimu sesuai jadwal &mdash; cukup pilih jasa, atur waktunya, dan selesai.
-    </p>
-    <x-button href="{{ route('jasa.index') }}" class="mt-4">Pesan Jasa Sekarang</x-button>
-</section>
+@if ($testimoni = array_filter((array) config('toko.testimoni'), fn ($ulasan) => filled($ulasan['kutipan'] ?? null)))
+    <section class="mt-10 rounded-2xl border border-brand-100 bg-brand-50 p-5 sm:p-8">
+        <h2 class="text-xl font-semibold text-brand-900">Pengalaman pelanggan</h2>
+        <div class="mt-4 grid gap-4 md:grid-cols-3">
+            @foreach ($testimoni as $ulasan)
+                <figure class="rounded-xl bg-white p-5">
+                    <blockquote class="text-sm leading-relaxed text-gray-700">“{{ $ulasan['kutipan'] }}”</blockquote>
+                    <figcaption class="mt-4 text-sm font-semibold text-brand-900">
+                        {{ $ulasan['nama'] }}
+                        @if (filled($ulasan['konteks'] ?? null))
+                            <span class="block text-xs font-normal text-gray-600">{{ $ulasan['konteks'] }}</span>
+                        @endif
+                    </figcaption>
+                </figure>
+            @endforeach
+        </div>
+    </section>
+@endif
 @endsection

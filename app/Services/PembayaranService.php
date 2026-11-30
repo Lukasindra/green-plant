@@ -2,9 +2,14 @@
 
 namespace App\Services;
 
+use App\Exceptions\StokTidakCukup;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Produk;
+use App\Models\ReservasiStok;
+use App\Models\TransaksiMidtrans;
+use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanPesanan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -26,13 +31,31 @@ class PembayaranService
         'jasa'   => PesananJasa::class,
     ];
 
-    public function __construct(private MidtransService $midtrans) {}
+    public function __construct(
+        private MidtransService $midtrans,
+        private ReservasiStokService $reservasi,
+    ) {
+    }
 
     /**
      * Simpan token Snap yang baru dibuat (checkout awal maupun bayar ulang).
      * order_id Midtrans ikut disimpan supaya status transaksi bisa dicek lagi nanti.
      */
     public function simpanToken($pesanan, string $orderId, string $token): void
+    {
+        DB::transaction(function () use ($pesanan, $orderId, $token): void {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+            if (! $segar->masihBelumDibayar()
+                || $this->dibatalkan($segar)
+                || $segar->getAttribute('midtrans_order_id') !== $pesanan->getAttribute('midtrans_order_id')) {
+                return;
+            }
+
+            $this->terapkanToken($segar, $orderId, $token);
+        });
+    }
+
+    private function terapkanToken($pesanan, string $orderId, string $token): void
     {
         $tabel = $pesanan->getTable();
 
@@ -53,6 +76,7 @@ class PembayaranService
         }
 
         $pesanan->save();
+        $this->catatPercobaan($pesanan, $pesanan instanceof PesananProduk ? 'produk' : 'jasa', $orderId, 'token_dibuat');
     }
 
     /**
@@ -67,6 +91,15 @@ class PembayaranService
     {
         if ($orderId === '') {
             return null;
+        }
+
+        if (Schema::hasTable('transaksi_midtrans')) {
+            $transaksi = TransaksiMidtrans::query()->where('order_id', $orderId)->first();
+            if ($transaksi && isset(self::MODEL_TIPE[$transaksi->tipe])) {
+                $pesanan = self::MODEL_TIPE[$transaksi->tipe]::query()->find($transaksi->pesanan_id);
+
+                return $pesanan ? [$pesanan, $transaksi->tipe] : null;
+            }
         }
 
         foreach (self::MODEL_TIPE as $tipe => $model) {
@@ -106,10 +139,10 @@ class PembayaranService
      */
     public function dariNotifikasi(array $payload): array
     {
-        $orderId = (string) ($payload['order_id'] ?? '');
-        $status  = strtolower((string) ($payload['transaction_status'] ?? ''));
+        $orderId = $payload['order_id'] ?? null;
+        $status = $payload['transaction_status'] ?? null;
 
-        if ($orderId === '' || $status === '') {
+        if (! is_string($orderId) || blank($orderId) || ! is_string($status) || blank($status)) {
             return ['status' => 'diabaikan', 'pesan' => 'Payload notifikasi tidak lengkap.'];
         }
 
@@ -123,39 +156,108 @@ class PembayaranService
 
         [$pesanan, $tipe] = $temuan;
 
-        // Setelah bayar ulang, notifikasi dari transaksi lama tidak boleh menimpa status.
-        $orderIdTersimpan = $pesanan->getAttribute('midtrans_order_id');
+        return $this->terimaStatus($pesanan, $tipe, $orderId, $payload);
+    }
 
-        if (filled($orderIdTersimpan) && $orderIdTersimpan !== $orderId) {
-            Log::info('Notifikasi transaksi lama diabaikan: ' . $orderId . ' (aktif: ' . $orderIdTersimpan . ')');
-
-            return ['status' => 'diabaikan', 'pesan' => 'Transaksi lama, bukan transaksi aktif.'];
-        }
-
-        // Pengaman tambahan: nominal notifikasi harus sama dengan total pesanan.
-        if (
-            array_key_exists('gross_amount', $payload)
-            && (int) round((float) $payload['gross_amount']) !== (int) $pesanan->total_bayar
-        ) {
-            Log::warning('gross_amount notifikasi tidak cocok untuk ' . $orderId);
+    private function terimaStatus($pesanan, string $tipe, string $orderId, array $payload): array
+    {
+        if (array_key_exists('gross_amount', $payload)
+            && (! is_numeric($payload['gross_amount']) || (float) $payload['gross_amount'] !== (float) $pesanan->total_bayar)) {
+            Log::warning('Nominal transaksi Midtrans tidak cocok.', ['order_id' => $orderId]);
 
             return ['status' => 'ditolak', 'pesan' => 'gross_amount tidak cocok dengan total pesanan.'];
         }
 
-        $this->catatTransaksi($pesanan, $orderId, $payload);
+        return DB::transaction(function () use ($pesanan, $tipe, $orderId, $payload): array {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+            $status = strtolower((string) ($payload['transaction_status'] ?? ''));
+            if (! in_array($status, ['authorize', 'pending', 'capture', 'settlement', 'deny', 'cancel', 'expire', 'failure', 'refund', 'partial_refund'], true)) {
+                return ['status' => 'tidak_diketahui', 'peringatan' => null];
+            }
+            $fraud = strtolower((string) ($payload['fraud_status'] ?? ''));
+            $lunas = $status === 'settlement' || ($status === 'capture' && $fraud === 'accept');
+            $aktif = $segar->getAttribute('midtrans_order_id') ?: $segar->invoice_number;
+            $lama = filled($aktif) && $aktif !== $orderId;
+            $dibatalkan = $this->dibatalkan($segar);
+            $statusTercatat = $lunas ? 'lunas' : ($status === 'capture' && $fraud === 'deny' ? 'deny' : $status);
+            $catatan = $this->catatPercobaan($segar, $tipe, $orderId, $statusTercatat, $lunas && ($lama || $dibatalkan));
 
-        return $this->terapkan($pesanan, $tipe, $status, $payload['fraud_status'] ?? null);
+            if ($lunas && ($lama || $dibatalkan)) {
+                if ($catatan?->wasRecentlyCreated || $catatan?->wasChanged('perlu_tinjau')) {
+                    CatatanPesanan::catat($segar, 'pembayaran_perlu_ditinjau', 'Midtrans menerima pembayaran untuk transaksi yang sudah ditutup. Admin perlu memeriksa pengembalian dana.');
+                }
+                Log::warning('Pembayaran diterima untuk transaksi Midtrans yang sudah ditutup.', ['order_id' => $orderId]);
+            }
+
+            if ($status === 'refund' || $status === 'partial_refund') {
+                if ($status === 'refund' && ! $lama && $segar->status_pembayaran !== $segar::STATUS_REFUNDED) {
+                    $segar->status_pembayaran = $segar::STATUS_REFUNDED;
+                    $segar->save();
+                    if ($segar instanceof PesananProduk) {
+                        $this->reservasi->lepas($segar);
+                    }
+                }
+                if ($catatan?->wasRecentlyCreated || $catatan?->wasChanged('status')) {
+                    CatatanPesanan::catat($segar, $status, 'Pengembalian dana dikonfirmasi oleh Midtrans.');
+                }
+
+                return ['status' => $status === 'refund' && ! $lama ? 'refunded' : $segar->status_pembayaran, 'peringatan' => null];
+            }
+
+            if ($lama) {
+                return ['status' => 'diabaikan', 'pesan' => 'Transaksi lama, bukan transaksi aktif.'];
+            }
+
+            if ($dibatalkan || $segar->status_pembayaran === $segar::STATUS_REFUNDED) {
+                return ['status' => $dibatalkan ? 'dibatalkan' : 'refunded', 'peringatan' => null];
+            }
+
+            $this->catatTransaksi($segar, $orderId, $payload);
+
+            return $this->terapkan($segar, $tipe, $status, $fraud);
+        });
+    }
+
+    private function catatPercobaan($pesanan, string $tipe, string $orderId, string $status, bool $perluTinjau = false): ?TransaksiMidtrans
+    {
+        if ($status === '' || ! Schema::hasTable('transaksi_midtrans')) {
+            return null;
+        }
+
+        $transaksi = TransaksiMidtrans::query()->firstOrNew(['order_id' => $orderId]);
+        if ($transaksi->exists && ($transaksi->tipe !== $tipe || (int) $transaksi->pesanan_id !== (int) $pesanan->id)) {
+            throw new \LogicException('Order ID Midtrans sudah terhubung dengan pesanan lain.');
+        }
+
+        $sebelumnya = $transaksi->status;
+        $sudahDibayar = in_array($sebelumnya, ['lunas', 'partial_refund', 'refund'], true);
+        $diabaikan = $sebelumnya === 'refund' || ($sudahDibayar && ! in_array($status, ['partial_refund', 'refund'], true));
+        if (! $diabaikan) {
+            $transaksi->fill([
+                'tipe' => $tipe,
+                'pesanan_id' => $pesanan->id,
+                'status' => $status,
+                'perlu_tinjau' => $status !== 'refund' && ($perluTinjau || $transaksi->perlu_tinjau),
+            ])->save();
+        }
+
+        return $transaksi;
     }
 
     /**
-     * Tanya status terakhir ke API Midtrans (dipakai polling dan callback sukses).
+     * Tanya status terakhir ke API Midtrans (dipakai polling, callback sukses,
+     * rekonsiliasi, dan pengaman pembatalan pesanan).
      *
-     * @return array{status: string, peringatan: ?string}
+     * @return array{status: string, peringatan: ?string, belum_ada?: bool}
      */
     public function sinkronkan($pesanan, string $tipe): array
     {
         if ($this->dibatalkan($pesanan)) {
             return ['status' => 'dibatalkan', 'peringatan' => null];
+        }
+
+        if ($pesanan->status_pembayaran === $pesanan::STATUS_REFUNDED) {
+            return ['status' => 'refunded', 'peringatan' => null];
         }
 
         if ($pesanan->sudahLunas()) {
@@ -178,17 +280,82 @@ class PembayaranService
 
         // Transaksi belum pernah dibuat di Midtrans (mis. token belum dipakai).
         if (($status['transaction_status'] ?? null) === 'belum_ada') {
-            return ['status' => 'pending', 'peringatan' => null];
+            return ['status' => 'pending', 'peringatan' => null, 'belum_ada' => true];
         }
 
-        $this->catatTransaksi($pesanan, $orderId, $status);
+        return $this->terimaStatus($pesanan, $tipe, $orderId, $status);
+    }
 
-        return $this->terapkan(
-            $pesanan,
-            $tipe,
-            strtolower((string) ($status['transaction_status'] ?? '')),
-            $status['fraud_status'] ?? null
-        );
+    public function batalkanPesanan(PesananProduk|PesananJasa $pesanan, string $tipe, string $alasan, bool $bolehBatalkanPending = false): bool
+    {
+        return DB::transaction(function () use ($pesanan, $tipe, $alasan, $bolehBatalkanPending): bool {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+
+            if (! $segar->masihBelumDibayar() || in_array($segar->status_pesanan, ['dibatalkan', 'dikirim', 'selesai', 'dijadwalkan', 'dikerjakan'], true)) {
+                return false;
+            }
+
+            $orderId = $segar->getAttribute('midtrans_order_id') ?: ($segar->snap_token ? $segar->invoice_number : null);
+            $hasil = filled($orderId)
+                ? $this->sinkronkan($segar, $tipe)
+                : ['status' => 'pending', 'belum_ada' => true];
+
+            if ($bolehBatalkanPending && $hasil['status'] === 'pending' && ! ($hasil['belum_ada'] ?? false)) {
+                try {
+                    $this->midtrans->batalkan($orderId);
+                    $hasil = $this->sinkronkan($segar, $tipe);
+                } catch (\RuntimeException) {
+                    Log::warning('Pembatalan Midtrans belum dapat dikonfirmasi.', ['order_id' => $orderId]);
+
+                    return false;
+                }
+            }
+
+            $transaksiBelumAda = $hasil['belum_ada'] ?? false;
+            if (! $transaksiBelumAda && $hasil['status'] !== 'failed') {
+                return false;
+            }
+
+            if ($transaksiBelumAda && filled($segar->snap_token) && ! $this->midtrans->batalkanSesiSnap($segar->snap_token)) {
+                Log::warning('Pembatalan sesi Snap belum dapat dikonfirmasi.', ['order_id' => $orderId]);
+
+                return false;
+            }
+
+            $segar->status_pesanan = 'dibatalkan';
+            $segar->save();
+            if ($segar instanceof PesananProduk) {
+                $this->reservasi->lepas($segar);
+            }
+            CatatanPesanan::catat($segar, 'dibatalkan', $alasan);
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirim($segar, 'dibatalkan', $tipe));
+
+            return true;
+        });
+    }
+
+    public function periksaTransaksi($pesanan, string $tipe, string $orderId): bool
+    {
+        $aktif = $pesanan->getAttribute('midtrans_order_id') ?: ($pesanan->snap_token ? $pesanan->invoice_number : null);
+        if ($aktif !== $orderId && (! Schema::hasTable('transaksi_midtrans') || ! $pesanan->transaksiMidtrans()->where('order_id', $orderId)->exists())) {
+            return false;
+        }
+
+        try {
+            $payload = $this->midtrans->status($orderId);
+        } catch (\RuntimeException $e) {
+            Log::warning('Pemeriksaan transaksi Midtrans gagal.', ['order_id' => $orderId]);
+
+            return false;
+        }
+
+        if (blank($payload['transaction_status'] ?? null) || $payload['transaction_status'] === 'belum_ada') {
+            return false;
+        }
+
+        $hasil = $this->terimaStatus($pesanan, $tipe, $orderId, $payload);
+
+        return $hasil['status'] !== 'ditolak';
     }
 
     /** Pesanan yang sudah dibatalkan tidak boleh dibayar / ditandai lunas. */
@@ -206,22 +373,25 @@ class PembayaranService
     public function tandaiLunas($pesanan, string $tipe): ?string
     {
         $peringatan = null;
+        $segar      = null;
 
-        DB::transaction(function () use ($pesanan, $tipe, &$peringatan): void {
+        DB::transaction(function () use ($pesanan, $tipe, &$peringatan, &$segar): void {
             $tabel = $pesanan->getTable();
 
             // Kunci baris pesanan: dua callback/notifikasi bersamaan tidak boleh
             // sama-sama menandai lunas lalu memotong stok dua kali.
             $segar = $pesanan->newQuery()->whereKey($pesanan->getKey())->lockForUpdate()->first();
 
-            if (! $segar || $segar->sudahLunas()) {
+            if (! $segar || ! $segar->masihBelumDibayar() || $this->dibatalkan($segar)) {
+                $segar = null;
+
                 return;
             }
 
             $segar->status_pembayaran = $segar::STATUS_PAID;
 
             if (Schema::hasColumn($tabel, 'tanggal_bayar')) {
-                $segar->tanggal_bayar = now()->toDateString();
+                $segar->tanggal_bayar = now('Asia/Jakarta')->toDateString();
             }
 
             // Pesanan produk yang baru lunas dipindah ke antrean "siap kirim" admin.
@@ -239,13 +409,32 @@ class PembayaranService
             if ($tipe === 'produk' && Schema::hasTable('produk')) {
                 try {
                     $this->kurangiStok($segar);
-                } catch (\RuntimeException $e) {
-                    // Uang sudah masuk lewat Midtrans: pesanan tetap lunas, admin diberi tahu lewat log.
+                    $this->reservasi->konfirmasi($segar);
+                } catch (StokTidakCukup $e) {
+                    // Uang sudah masuk lewat Midtrans: pesanan tetap lunas, tetapi
+                    // admin harus menindaklanjuti (refund/penyesuaian) lewat notifikasi.
                     Log::error('Stok tidak cukup untuk pesanan ' . $segar->invoice_number . ': ' . $e->getMessage());
                     $peringatan = $e->getMessage();
+
+                    if (Schema::hasColumn($tabel, 'status_pesanan')) {
+                        $segar->status_pesanan = 'perlu_tindakan';
+                        $segar->save();
+                    }
+
+                    $this->reservasi->lepas($segar);
                 }
             }
         });
+
+        if ($segar) {
+            CatatanPesanan::catat($segar, 'lunas', 'Pembayaran dikonfirmasi Midtrans.');
+
+            if ($peringatan) {
+                CatatanPesanan::catat($segar, 'perlu_tindakan', $peringatan);
+            }
+
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirim($segar, 'lunas', $tipe));
+        }
 
         return $peringatan;
     }
@@ -253,6 +442,8 @@ class PembayaranService
     /** @return array{status: string, peringatan: ?string} */
     private function terapkan($pesanan, string $tipe, string $status, ?string $fraud): array
     {
+        $fraud = $fraud === null ? null : strtolower($fraud);
+
         if ($this->dibatalkan($pesanan)) {
             Log::warning('Pembayaran Midtrans masuk untuk pesanan yang sudah dibatalkan: '
                 . ($pesanan->invoice_number ?? $pesanan->kode));
@@ -271,7 +462,8 @@ class PembayaranService
             return ['status' => 'paid', 'peringatan' => $this->tandaiLunas($pesanan, $tipe)];
         }
 
-        if (in_array($status, ['deny', 'cancel', 'expire', 'failure'], true)) {
+        if (in_array($status, ['deny', 'cancel', 'expire', 'failure'], true)
+            || ($status === 'capture' && $fraud === 'deny')) {
             $this->tandaiGagal($pesanan);
 
             return ['status' => 'failed', 'peringatan' => null];
@@ -289,6 +481,8 @@ class PembayaranService
 
         $pesanan->status_pembayaran = $pesanan::STATUS_FAILED;
         $pesanan->save();
+
+        CatatanPesanan::catat($pesanan, 'gagal', 'Pembayaran gagal atau kedaluwarsa di Midtrans.');
     }
 
     /** Simpan ID transaksi & jenis pembayaran Midtrans bila kolomnya tersedia. */
@@ -316,49 +510,58 @@ class PembayaranService
         }
     }
 
-    /** Potong stok dengan kunci baris secara atomik (validasi semua item dulu baru kurangi). */
+    public function konfirmasiStokPesanan(PesananProduk $pesanan): bool
+    {
+        return DB::transaction(function () use ($pesanan): bool {
+            $terkunci = PesananProduk::query()->lockForUpdate()->findOrFail($pesanan->getKey());
+
+            if (! $terkunci->sudahLunas() || $terkunci->status_pesanan !== 'perlu_tindakan') {
+                return false;
+            }
+
+            $this->kurangiStok($terkunci);
+            $this->reservasi->konfirmasi($terkunci);
+            $terkunci->status_pesanan = 'dibayar';
+            $terkunci->save();
+
+            CatatanPesanan::catat($terkunci, 'dibayar', 'Stok dikonfirmasi oleh admin. Pesanan siap dikirim.');
+
+            return true;
+        }, 3);
+    }
+
+    /** Potong stok dengan kunci baris agar dua proses bersamaan tidak sama-sama lolos. */
     private function kurangiStok(PesananProduk $pesanan): void
     {
-        $butuh = [];
+        $produkTerkunci = [];
 
-        foreach ($pesanan->detail()->get() as $detail) {
-            if (! $detail->produk_id) {
-                continue;
+        // Validasi SEMUA baris lebih dulu; kalau satu kurang, jangan potong sebagian.
+        $detailPerProduk = $pesanan->detail()->orderBy('produk_id')->get()->groupBy('produk_id');
+        if ($detailPerProduk->isEmpty()) {
+            throw new StokTidakCukup('Detail produk pesanan tidak tersedia.');
+        }
+
+        $adaReservasi = $this->reservasi->tersedia();
+
+        foreach ($detailPerProduk as $produkId => $detail) {
+            $produk = $produkId ? Produk::lockForUpdate()->find($produkId) : null;
+            $qty = (int) $detail->sum('qty');
+            $reservasiLain = $adaReservasi && $produk
+                ? (int) ReservasiStok::query()->where('produk_id', $produk->id)
+                    ->where('pesanan_produk_id', '!=', $pesanan->id)
+                    ->where('kedaluwarsa_pada', '>', now())->sum('qty')
+                : 0;
+
+            if (! $produk || $produk->stok - $reservasiLain < $qty) {
+                throw new StokTidakCukup(
+                    'Stok ' . ($produk?->nama ?? 'produk') . ' tidak mencukupi. Admin akan menyesuaikan pesanan ini.'
+                );
             }
 
-            $butuh[$detail->produk_id] = ($butuh[$detail->produk_id] ?? 0) + (int) $detail->qty;
+            $produkTerkunci[] = [$produk, $qty];
         }
 
-        if (empty($butuh)) {
-            return;
-        }
-
-        // Kunci berdasarkan urutan ID produk agar tidak terjadi deadlock antar transaksi bersamaan.
-        ksort($butuh);
-
-        /** @var list<array{0: Produk, 1: int}> $terkunci */
-        $terkunci = [];
-        $kurang   = [];
-
-        foreach ($butuh as $produkId => $qty) {
-            /** @var Produk|null $produk */
-            $produk = Produk::query()->lockForUpdate()->find($produkId);
-
-            if (! $produk || $produk->stok < $qty) {
-                $kurang[] = $produk?->nama ?? ('produk #' . $produkId);
-                continue;
-            }
-
-            $terkunci[] = [$produk, $qty];
-        }
-
-        if (! empty($kurang)) {
-            throw new \RuntimeException(
-                'Stok ' . implode(', ', $kurang) . ' tidak mencukupi. Admin akan menyesuaikan pesanan ini.'
-            );
-        }
-
-        foreach ($terkunci as [$produk, $qty]) {
+        foreach ($produkTerkunci as [$produk, $qty]) {
             $produk->decrement('stok', $qty);
         }
     }

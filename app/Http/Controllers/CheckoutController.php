@@ -2,18 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StokTidakCukup;
 use App\Models\Akun;
+use App\Models\Customer;
 use App\Models\DetailPesananProduk;
 use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
+use App\Services\ReservasiStokService;
+use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanPesanan;
 use App\Support\Toko;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
@@ -50,20 +57,22 @@ class CheckoutController extends Controller
         return [$baris, $subtotal];
     }
 
-    /** Ambil daftar ID produk terpilih dari request (null = semua isi keranjang). */
+    /** @return list<int>|null */
     private function ambilTerpilih(Request $request): ?array
     {
-        if (! $request->has('produk_ids')) {
+        if (! $request->has('produk_ids') && ! $request->boolean('pilihan')) {
             return null;
         }
 
-        return array_values(array_unique(array_filter(
-            array_map('intval', (array) $request->input('produk_ids', [])),
-            fn (int $id) => $id > 0
-        )));
+        $data = $request->validate([
+            'produk_ids' => ['sometimes', 'array'],
+            'produk_ids.*' => ['required', 'integer', 'min:1'],
+        ]);
+
+        return array_values(array_unique(array_map('intval', $data['produk_ids'] ?? [])));
     }
 
-    private function customerAtauTolak()
+    private function customerAtauTolak(): Customer
     {
         /** @var Akun $akun */
         $akun     = Auth::user();
@@ -73,7 +82,7 @@ class CheckoutController extends Controller
         return $customer;
     }
 
-    public function index(Request $request)
+    public function index(Request $request): View|RedirectResponse
     {
         $customer = $this->customerAtauTolak();
         $terpilih = $this->ambilTerpilih($request);
@@ -87,6 +96,11 @@ class CheckoutController extends Controller
             return redirect()->route('keranjang.index')->with('error', $pesan);
         }
 
+        if (count($baris) !== count($terpilih ?? session('cart', []))
+            || collect($baris)->contains(fn (array $item): bool => $item['produk']->stok < $item['qty'])) {
+            return redirect()->route('keranjang.index')->with('error', 'Keranjang berubah. Periksa kembali pilihan produk.');
+        }
+
         $ongkir = Toko::ongkir();
 
         return view('checkout.index', [
@@ -96,14 +110,16 @@ class CheckoutController extends Controller
             'total'          => $subtotal + $ongkir,
             'alamat'         => $customer->alamat,
             'produkTerpilih' => $terpilih,
+            'ringkasan'      => $this->tandaRingkasan($customer, $baris, $ongkir),
         ]);
     }
 
-    public function langsung(Request $request, Produk $produk)
+    public function langsung(Request $request, Produk $produk): View|RedirectResponse
     {
         $customer = $this->customerAtauTolak();
 
-        $qty = max(1, min(1000, (int) $request->query('qty', 1)));
+        $data = $request->validate(['qty' => ['sometimes', 'required', 'integer', 'min:1', 'max:1000']]);
+        $qty = (int) ($data['qty'] ?? 1);
 
         if ($produk->stok < 1 || $produk->stok < $qty) {
             return redirect()->route('produk.show', $produk)
@@ -112,9 +128,10 @@ class CheckoutController extends Controller
 
         $subtotal = $produk->harga * $qty;
         $ongkir   = Toko::ongkir();
+        $baris    = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
 
         return view('checkout.index', [
-            'baris'        => [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]],
+            'baris'        => $baris,
             'subtotal'     => $subtotal,
             'ongkir'       => $ongkir,
             'total'        => $subtotal + $ongkir,
@@ -122,17 +139,16 @@ class CheckoutController extends Controller
             'langsung'     => true,
             'qtyLangsung'  => $qty,
             'formAction'   => route('checkout.langsung.store', $produk),
+            'ringkasan'    => $this->tandaRingkasan($customer, $baris, $ongkir),
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $customer = $this->customerAtauTolak();
 
         $data = $request->validate([
             'alamat_pengiriman' => ['required', 'string', 'max:500'],
-            'produk_ids'        => ['nullable', 'array'],
-            'produk_ids.*'      => ['integer'],
         ], [
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
         ]);
@@ -148,6 +164,10 @@ class CheckoutController extends Controller
             return redirect()->route('keranjang.index')->with('error', $pesan);
         }
 
+        if (count($baris) !== count($terpilih ?? session('cart', []))) {
+            return redirect()->route('keranjang.index')->with('error', 'Keranjang berubah. Periksa kembali pilihan produk.');
+        }
+
         // Cek stok terakhir sebelum pesanan dibuat
         foreach ($baris as $b) {
             if ($b['produk']->stok < $b['qty']) {
@@ -156,12 +176,19 @@ class CheckoutController extends Controller
             }
         }
 
+        $ongkir = Toko::ongkir();
+        if (! $this->ringkasanSesuai($request, $customer, $baris, $ongkir)) {
+            return redirect()->route('checkout.index', $terpilih === null ? [] : ['produk_ids' => $terpilih])
+                ->with('error', 'Ringkasan pesanan perlu dikonfirmasi ulang. Periksa jumlah, harga, dan ongkir sebelum melanjutkan.')
+                ->withInput(['alamat_pengiriman' => $data['alamat_pengiriman']]);
+        }
+
         $idsDibeli = array_map(fn ($b) => (int) $b['produk']->id, $baris);
 
-        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $idsDibeli);
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, $idsDibeli);
     }
 
-    public function storeLangsung(Request $request, Produk $produk)
+    public function storeLangsung(Request $request, Produk $produk): RedirectResponse
     {
         $customer = $this->customerAtauTolak();
 
@@ -183,54 +210,95 @@ class CheckoutController extends Controller
 
         $subtotal = $produk->harga * $qty;
         $baris    = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
+        $ongkir   = Toko::ongkir();
+        if (! $this->ringkasanSesuai($request, $customer, $baris, $ongkir)) {
+            return redirect()->route('checkout.langsung', ['produk' => $produk, 'qty' => $qty])
+                ->with('error', 'Ringkasan pesanan perlu dikonfirmasi ulang. Periksa jumlah, harga, dan ongkir sebelum melanjutkan.')
+                ->withInput(['alamat_pengiriman' => $data['alamat_pengiriman']]);
+        }
 
         // Checkout langsung tidak menghapus isi keranjang yang sudah ada.
-        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, []);
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, []);
     }
 
-    private function prosesCheckout($customer, string $alamatPengiriman, array $baris, int $subtotal, array $hapusDariKeranjang)
+    /** @param list<array{produk: Produk, qty: int, subtotal: int}> $baris */
+    private function tandaRingkasan(Customer $customer, array $baris, int $ongkir): string
     {
-        $ongkir = Toko::ongkir();
+        $rincian = [];
+        foreach ($baris as $item) {
+            $rincian[$item['produk']->getKey()] = [$item['qty'], (int) $item['produk']->harga];
+        }
+        ksort($rincian);
 
-        // Satu record pesanan (status unpaid) + Snap token; stok dipotong setelah Midtrans sukses.
-        $pesanan = DB::transaction(function () use ($customer, $alamatPengiriman, $baris, $subtotal, $ongkir) {
-            $punyaStatusPesanan = Schema::hasColumn('pesanan_produk', 'status_pesanan');
+        return hash_hmac('sha256', json_encode([$customer->getKey(), $ongkir, $rincian], JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
 
-            $pesanan = new PesananProduk([
-                'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
-                'customer_id'       => $customer->id,
-                'tanggal_pesan'     => now()->toDateString(),
-                'alamat_pengiriman' => $alamatPengiriman,
-            ]);
-            $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
-            $pesanan->ongkir         = $ongkir;
-            $pesanan->total_bayar    = $subtotal + $ongkir;
-            $pesanan->status_pembayaran = PesananProduk::STATUS_UNPAID;
+    /** @param list<array{produk: Produk, qty: int, subtotal: int}> $baris */
+    private function ringkasanSesuai(Request $request, Customer $customer, array $baris, int $ongkir): bool
+    {
+        $ringkasan = $request->input('ringkasan');
 
-            if ($punyaStatusPesanan) {
-                $pesanan->status_pesanan = 'menunggu_pembayaran';
-            }
+        return is_string($ringkasan) && hash_equals($this->tandaRingkasan($customer, $baris, $ongkir), $ringkasan);
+    }
 
-            $pesanan->save();
+    /**
+     * @param list<array{produk: Produk, qty: int, subtotal: int}> $baris
+     * @param list<int> $hapusDariKeranjang
+     */
+    private function prosesCheckout(Customer $customer, string $alamatPengiriman, array $baris, int $subtotal, int $ongkir, array $hapusDariKeranjang): RedirectResponse
+    {
+        // Satu record pesanan (status unpaid) + Snap token; stok fisik dipotong setelah
+        // Midtrans sukses, tetapi stok sudah direservasi di sini agar tidak overselling.
+        try {
+            $pesanan = DB::transaction(function () use ($customer, $alamatPengiriman, $baris, $subtotal, $ongkir): PesananProduk {
+                $punyaStatusPesanan = Schema::hasColumn('pesanan_produk', 'status_pesanan');
 
-            foreach ($baris as $b) {
-                DetailPesananProduk::create([
-                    'pesanan_produk_id' => $pesanan->id,
-                    'produk_id'         => $b['produk']->id,
-                    'qty'               => $b['qty'],
-                    'harga'             => $b['produk']->harga,   // harga saat transaksi
-                    'subtotal'          => $b['subtotal'],
+                $pesanan = new PesananProduk([
+                    'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
+                    'customer_id'       => $customer->id,
+                    'tanggal_pesan'     => now('Asia/Jakarta')->toDateString(),
+                    'alamat_pengiriman' => $alamatPengiriman,
                 ]);
-            }
+                $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
+                $pesanan->ongkir         = $ongkir;
+                $pesanan->total_bayar    = $subtotal + $ongkir;
+                $pesanan->status_pembayaran = PesananProduk::STATUS_UNPAID;
+                $pesanan->aturBatasPembayaran();
 
-            return $pesanan;
-        });
+                if ($punyaStatusPesanan) {
+                    $pesanan->status_pesanan = 'menunggu_pembayaran';
+                }
+
+                $pesanan->save();
+
+                foreach ($baris as $b) {
+                    DetailPesananProduk::create([
+                        'pesanan_produk_id' => $pesanan->id,
+                        'produk_id'         => $b['produk']->id,
+                        'qty'               => $b['qty'],
+                        'harga'             => $b['produk']->harga,   // harga saat transaksi
+                        'subtotal'          => $b['subtotal'],
+                    ]);
+                }
+
+                // Tahan stok selama menunggu pembayaran. Bila stok sudah diambil
+                // pembeli lain, transaksi di-rollback dan keranjang tidak dikosongkan.
+                app(ReservasiStokService::class)->pesan($pesanan, $baris);
+
+                return $pesanan;
+            });
+        } catch (StokTidakCukup $e) {
+            return ($hapusDariKeranjang === []
+                ? redirect()->route('produk.show', $baris[0]['produk'])
+                : redirect()->route('keranjang.index'))
+                ->with('error', $e->getMessage());
+        }
 
         // Order sudah sah tersimpan: hapus hanya produk yang di-checkout dari keranjang.
         if (! empty($hapusDariKeranjang)) {
             $cart = session('cart', []);
             foreach ($hapusDariKeranjang as $idHapus) {
-                unset($cart[$idHapus], $cart[(string) $idHapus]);
+                unset($cart[$idHapus]);
             }
 
             if (empty($cart)) {
@@ -243,13 +311,16 @@ class CheckoutController extends Controller
         /** @var Akun $akun */
         $akun = Auth::user();
 
+        CatatanPesanan::catat($pesanan, 'dibuat', 'Pesanan dibuat, menunggu pembayaran.');
+        PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'produk');
+
         try {
             $orderId = $pesanan->invoice_number;   // order_id awal = invoice_number
             $token   = app(MidtransService::class)->snapToken(
                 $orderId,
                 (int) $pesanan->total_bayar,
                 MidtransService::itemDetails(
-                    collect($baris)->map(fn($b) => [
+                    collect($baris)->map(fn ($b) => [
                         'id'    => 'produk-' . $b['produk']->id,
                         'nama'  => $b['produk']->nama,
                         'harga' => $b['produk']->harga,
@@ -261,7 +332,8 @@ class CheckoutController extends Controller
                     'nama'  => $akun->nama,
                     'email' => $akun->email,
                     'no_hp' => $akun->no_hp,
-                ]
+                ],
+                $pesanan->pembayaran_kedaluwarsa_pada
             );
 
             // Simpan token + order_id Midtrans (dipakai untuk cek status/webhook).
@@ -275,7 +347,7 @@ class CheckoutController extends Controller
         }
 
         return redirect()->route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id])
-            ->with('status', 'Pesanan berhasil dibuat. Selesaikan pembayaran pada jendela yang terbuka.');
+            ->with('status', 'Pesanan berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.');
     }
 
     private function pesanError(\Throwable $e): string

@@ -7,16 +7,16 @@
         {{-- Filter role & pencarian --}}
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('admin.pengguna.index') }}"
+                <a href="{{ route('admin.pengguna.index', array_filter(['q' => $kata])) }}"
                     @if (! $role) aria-current="page" @endif
                     class="rounded-full px-4 py-1.5 text-sm font-medium {{ ! $role ? 'bg-brand-700 text-white' : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
                     Semua
                 </a>
                 @foreach ($daftarRole as $peran)
-                    <a href="{{ route('admin.pengguna.index', ['role' => $peran]) }}"
+                    <a href="{{ route('admin.pengguna.index', array_filter(['role' => $peran, 'q' => $kata])) }}"
                         @if ($role === $peran) aria-current="page" @endif
                         class="rounded-full px-4 py-1.5 text-sm font-medium @if ($role === $peran) bg-brand-700 text-white @else border border-gray-300 bg-white text-gray-600 hover:bg-gray-50 @endif">
-                        {{ ucfirst($peran) }}
+                        {{ $peran === 'customer' ? 'Pelanggan' : ucfirst($peran) }}
                     </a>
                 @endforeach
             </div>
@@ -47,7 +47,7 @@
                             <th scope="col" class="px-5 py-3 font-medium">Nama</th>
                             <th scope="col" class="px-3 py-3 font-medium">Email</th>
                             <th scope="col" class="px-3 py-3 font-medium">No HP</th>
-                            <th scope="col" class="px-3 py-3 font-medium">Role</th>
+                            <th scope="col" class="px-3 py-3 font-medium">Peran</th>
                             <th scope="col" class="px-5 py-3 text-right font-medium">Aksi</th>
                         </tr>
                     </thead>
@@ -66,7 +66,7 @@
                                 <td class="px-3 py-3.5 text-gray-600">{{ $akun->no_hp ?: '-' }}</td>
                                 <td class="px-3 py-3.5">
                                     <span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium {{ $kelasRole }}">
-                                        {{ ucfirst($akun->role) }}
+                                        {{ $akun->isCustomer() ? 'Pelanggan' : ucfirst($akun->role) }}
                                     </span>
                                 </td>
                                 <td class="px-5 py-3.5 text-right">

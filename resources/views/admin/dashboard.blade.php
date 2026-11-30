@@ -77,12 +77,12 @@
             @endif
 
             @if ($stokRendah->isNotEmpty())
-                <a href="{{ route('admin.produk.index') }}"
+                <a href="{{ route('admin.produk.index', ['stok' => 'rendah']) }}"
                     class="flex items-center gap-4 rounded-xl border border-red-200 bg-red-50 p-5 shadow-sm transition hover:bg-red-100">
                     <span class="rounded-lg bg-red-100 p-3 text-red-700" aria-hidden="true"><x-sidebar-ikon nama="peringatan" class="h-6 w-6" /></span>
                     <span class="min-w-0">
                         <span class="block font-semibold text-red-900">
-                            {{ $stokRendah->count() }} produk stok rendah ({{ number_format($stokRendah->min('stok')) }} tersisa)
+                            {{ $jumlahStokRendah }} produk stok rendah atau habis
                         </span>
                         <span class="mt-0.5 block truncate text-xs text-red-700">
                             {{ $stokRendah->pluck('nama')->implode(', ') }} &mdash; kelola stok &rarr;
@@ -130,7 +130,7 @@
                                             <span class="text-gray-400">-</span>
                                         @endif
                                     </td>
-                                    <td class="whitespace-nowrap px-3 py-3.5 text-gray-600">{{ $order['tanggal']->format('d M Y') }}</td>
+                                    <td class="whitespace-nowrap px-3 py-3.5 text-gray-600">{{ $order['tanggal']->translatedFormat('d M Y') }}</td>
                                     <td class="whitespace-nowrap px-5 py-3.5 text-right font-medium text-gray-800">Rp {{ number_format($order['nilai'], 0, ',', '.') }}</td>
                                 </tr>
                             @endforeach
@@ -144,13 +144,28 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="font-semibold text-gray-900">Penjualan</h2>
-                    <p class="mt-1 text-xs text-gray-500">30 hari terakhir</p>
+                    <p class="mt-1 text-xs text-gray-500">{{ $keteranganPeriode }}</p>
                 </div>
-                <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">30 Hari</span>
+
+                <form method="GET" action="{{ route('admin.dashboard') }}">
+                    <label for="periode-grafik" class="sr-only">Rentang grafik penjualan</label>
+                    <select id="periode-grafik" name="periode" onchange="this.form.submit()" title="Pilih rentang grafik"
+                        class="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                        @foreach ($periodeGrafik as $nilai => $label)
+                            <option value="{{ $nilai }}" @selected($periodeAktif === $nilai)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+
+                    <noscript>
+                        <button type="submit" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                            Terapkan
+                        </button>
+                    </noscript>
+                </form>
             </div>
 
             <div class="mt-5">
-                <svg viewBox="0 0 600 210" role="img" aria-label="Grafik penjualan harian selama 30 hari terakhir" class="h-52 w-full overflow-visible">
+                <svg viewBox="0 0 600 210" role="img" aria-label="Grafik penjualan {{ $keteranganPeriode }}" class="h-52 w-full overflow-visible">
                     <line x1="0" y1="20" x2="600" y2="20" stroke="#e5e7eb" stroke-dasharray="4 5" />
                     <line x1="0" y1="100" x2="600" y2="100" stroke="#e5e7eb" stroke-dasharray="4 5" />
                     <line x1="0" y1="180" x2="600" y2="180" stroke="#e5e7eb" />
@@ -162,10 +177,32 @@
                 </svg>
                 <div class="flex justify-between text-xs text-gray-500">
                     <span>{{ $salesChart->first()['label'] }}</span>
-                    <span>{{ $salesChart->slice(14, 1)->first()['label'] }}</span>
+                    <span>{{ $salesChart->slice(intdiv($salesChart->count() - 1, 2), 1)->first()['label'] }}</span>
                     <span>{{ $salesChart->last()['label'] }}</span>
                 </div>
-                <p class="mt-4 text-xs leading-5 text-gray-500">Grafik hanya menghitung pesanan yang sudah lunas.</p>
+                <p class="mt-4 text-xs leading-5 text-gray-500">
+                    Grafik hanya menghitung pesanan yang sudah lunas.
+                    @if ($periodeAktif === 90)
+                        Nilai ditampilkan per minggu.
+                    @elseif ($periodeAktif === 365)
+                        Nilai ditampilkan per bulan.
+                    @endif
+                </p>
+                <details class="mt-3 border-t border-gray-200 pt-3">
+                    <summary class="cursor-pointer text-sm font-medium text-brand-800">Lihat nilai per periode</summary>
+                    <div class="mt-2 max-h-64 overflow-auto">
+                        <table class="w-full text-sm">
+                            <thead class="sticky top-0 bg-gray-50 text-gray-600">
+                                <tr><th scope="col" class="p-2 text-left">Periode</th><th scope="col" class="p-2 text-right">Penjualan</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @foreach ($salesChart as $titik)
+                                    <tr><th scope="row" class="p-2 text-left font-medium">{{ $titik['label'] }}</th><td class="p-2 text-right tabular-nums">Rp {{ number_format($titik['nilai'], 0, ',', '.') }}</td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
             </div>
         </x-card>
     </section>

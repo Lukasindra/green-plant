@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananProduk;
+use App\Services\PembayaranService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
 class PesananController extends Controller
 {
@@ -26,7 +28,23 @@ class PesananController extends Controller
 
         $pesanan->load('detail.produk');
 
+        if (Schema::hasTable('riwayat_pesanan')) {
+            $pesanan->load('riwayat');
+        }
+
         return view('pesanan.show', compact('pesanan'));
+    }
+
+    public function invoice(PesananProduk $pesanan)
+    {
+        Gate::authorize('view', $pesanan);
+
+        $pesanan->load('detail.produk', 'customer.akun');
+
+        return view('invoice', [
+            'pesanan' => $pesanan,
+            'tipe'    => 'produk',
+        ]);
     }
 
     // Customer membatalkan pesanannya sendiri selama pembayaran belum dikonfirmasi Midtrans.
@@ -35,8 +53,10 @@ class PesananController extends Controller
     {
         Gate::authorize('batalkan', $pesanan);
 
-        $pesanan->status_pesanan = 'dibatalkan';
-        $pesanan->save();
+        if (! app(PembayaranService::class)->batalkanPesanan($pesanan, 'produk', 'Dibatalkan oleh pelanggan.', true)) {
+            return redirect()->route('pesanan.show', $pesanan)
+                ->with('error', 'Pesanan belum dapat dibatalkan. Periksa status pembayaran terbaru.');
+        }
 
         return redirect()
             ->route('pesanan.show', $pesanan)

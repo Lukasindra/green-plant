@@ -8,6 +8,7 @@
             'unpaid' => 'Belum Dibayar',
             'paid' => 'Lunas',
             'failed' => 'Pembayaran Gagal',
+            'refunded' => 'Dana Dikembalikan',
         ];
 
         $daftarTipe = [
@@ -18,7 +19,7 @@
     @endphp
 
     {{-- Ringkasan --}}
-    <section aria-label="Ringkasan pembayaran" class="grid gap-4 sm:grid-cols-3">
+    <section aria-label="Ringkasan pembayaran" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($ringkasan as $kunciJenis => $ringkas)
             <article class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                 <p class="text-sm text-gray-500">{{ $daftarJenis[$kunciJenis] }}</p>
@@ -31,7 +32,7 @@
     <div class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
             @foreach ($daftarJenis as $kunciJenis => $labelJenis)
-                <a href="{{ route('admin.pembayaran.index', array_filter(['tipe' => $tipe, 'jenis' => $kunciJenis])) }}"
+                <a href="{{ route('admin.pembayaran.index', array_filter(['tipe' => $tipe, 'jenis' => $kunciJenis, 'q' => $kata])) }}"
                    @if ($jenis === $kunciJenis) aria-current="page" @endif
                    class="rounded-full px-4 py-1.5 text-sm font-medium {{ $jenis === $kunciJenis ? 'bg-brand-700 text-white' : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
                     {{ $labelJenis }}
@@ -40,7 +41,7 @@
 
             <div class="ml-auto flex flex-wrap items-center gap-2">
                 @foreach ($daftarTipe as $tipeOpsi => $labelTipe)
-                    <a href="{{ route('admin.pembayaran.index', array_filter(['tipe' => $tipeOpsi, 'jenis' => $jenis])) }}"
+                    <a href="{{ route('admin.pembayaran.index', array_filter(['tipe' => $tipeOpsi, 'jenis' => $jenis, 'q' => $kata])) }}"
                        @if ($tipe === $tipeOpsi) aria-current="page" @endif
                        class="rounded-lg border px-3 py-1.5 text-xs font-medium {{ $tipe === $tipeOpsi ? 'border-brand-700 bg-brand-50 text-brand-800' : 'border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
                         {{ $labelTipe }}
@@ -49,10 +50,12 @@
             </div>
         </div>
 
+        <x-pencarian-admin rute="admin.pembayaran.index" label="Cari kode, invoice, atau pelanggan" :kata="$kata" :filter="['tipe' => $tipe, 'jenis' => $jenis]" />
+
         <x-panel>
             @if ($pesanan->isEmpty())
                 <div class="px-6 py-14 text-center">
-                    <p class="font-semibold text-gray-800">Tidak ada pembayaran pada status ini.</p>
+                    <p class="font-semibold text-gray-800">Tidak ada pembayaran yang cocok dengan filter.</p>
                     <a href="{{ route('admin.pembayaran.index') }}"
                         class="mt-3 inline-flex text-sm font-semibold text-brand-800 hover:text-brand-900">Lihat semua pembayaran</a>
                 </div>
@@ -86,7 +89,7 @@
                                     <td class="whitespace-nowrap px-3 py-3.5 text-right font-medium text-gray-800">Rp {{ number_format($item->total_bayar, 0, ',', '.') }}</td>
                                     <td class="px-5 py-3.5">
                                         <div class="flex items-center justify-end gap-3">
-                                            <a href="{{ route($ruteDetail, $item) }}" class="font-medium text-brand-800 hover:text-brand-900">Detail</a>
+                                            <a href="{{ route($ruteDetail, ['pesanan' => $item, ...\App\Support\DaftarPesanan::konteksAdmin(request(), 'pembayaran')]) }}" class="font-medium text-brand-800 hover:text-brand-900">Detail</a>
                                         </div>
                                     </td>
                                 </tr>

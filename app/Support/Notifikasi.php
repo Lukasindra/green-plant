@@ -6,8 +6,10 @@ use App\Models\Akun;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Produk;
+use App\Models\TransaksiMidtrans;
 use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Notifikasi lonceng, dihitung langsung dari data pesanan (tanpa tabel tambahan).
@@ -52,7 +54,17 @@ class Notifikasi
 
         $stokRendah = self::hitung(fn () => Produk::query()->where('stok', '<=', self::BATAS_STOK_RENDAH)->count());
 
+        $perluTindakan = self::hitung(fn () => PesananProduk::query()
+            ->where('status_pesanan', 'perlu_tindakan')
+            ->where('status_pembayaran', '!=', 'refunded')
+            ->count());
+        $perluTinjau = Schema::hasTable('transaksi_midtrans')
+            ? TransaksiMidtrans::query()->where('perlu_tinjau', true)->count()
+            : 0;
+
         return self::susun([
+            ['Pembayaran perlu ditinjau', 'Pembayaran masuk untuk transaksi lama atau pesanan yang sudah dibatalkan.', $perluTinjau, route('admin.pesanan.index', ['tinjau' => 1])],
+            ['Pesanan perlu tindakan', 'Sudah dibayar tetapi stok tidak mencukupi (perlu refund/penyesuaian)', $perluTindakan, route('admin.pesanan.index', ['tipe' => 'produk', 'status' => 'perlu_tindakan'])],
             ['Pembayaran gagal', 'Pesanan gagal/kedaluwarsa dibayar, periksa statusnya', $gagal, route('admin.pembayaran.index', ['jenis' => 'failed'])],
             ['Pesanan siap dikirim', 'Pilih kurir lalu tandai dikirim', $siapKirim, route('admin.pengiriman.index')],
             ['Jasa perlu dijadwalkan', 'Sudah dibayar, belum ada jadwal pengerjaan', $perluJadwal, route('admin.pesanan.index', ['tipe' => 'jasa', 'status' => 'paid'])],

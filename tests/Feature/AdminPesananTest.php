@@ -116,6 +116,7 @@ class AdminPesananTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.pesanan.index'))
             ->assertOk()
+            ->assertSee('data-pesanan-kartu', false)
             ->assertSee('PSN-P-001')
             ->assertSee('PSN-J-001')
             ->assertSee('Budi Santoso');
@@ -139,6 +140,40 @@ class AdminPesananTest extends TestCase
             ->assertOk()
             ->assertDontSee('PSN-P-002')
             ->assertDontSee('PSN-J-002');
+    }
+
+    public function test_filtered_pagination_includes_orders_beyond_the_previous_fifty_order_cutoff(): void
+    {
+        $admin = $this->createAccount('Admin Green Plant', 'admin');
+        [$customer] = $this->buatCustomer('Sari Dewi');
+
+        for ($nomor = 1; $nomor <= 51; $nomor++) {
+            $this->buatPesananProduk($customer, sprintf('PESANAN-%03d', $nomor), 50000);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.pesanan.index', ['tipe' => 'produk', 'status' => 'unpaid', 'page' => 4]))
+            ->assertOk()
+            ->assertSee('PESANAN-001')
+            ->assertDontSee('PESANAN-051')
+            ->assertViewHas('pesanan', fn ($pesanan) => $pesanan->total() === 51);
+    }
+
+    public function test_admin_order_search_combines_customer_name_with_status_and_type(): void
+    {
+        $admin = $this->createAccount('Admin Green Plant', 'admin');
+        [$customer] = $this->buatCustomer('Sari Dewi');
+        $this->buatPesananProduk($customer, 'PRODUK-SARI-LUNAS', 50000, ['status_pembayaran' => 'paid']);
+        $this->buatPesananJasa($customer, 'JASA-SARI', 70000);
+        [$customerLain] = $this->buatCustomer('Budi Santoso');
+        $this->buatPesananProduk($customerLain, 'PRODUK-BUDI', 50000, ['status_pembayaran' => 'paid']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.pesanan.index', ['q' => 'sari', 'status' => 'paid', 'tipe' => 'produk']))
+            ->assertOk()
+            ->assertSee('PRODUK-SARI-LUNAS')
+            ->assertDontSee('PRODUK-BUDI')
+            ->assertDontSee('JASA-SARI');
     }
 
     public function test_admin_does_not_verify_payments_anymore(): void

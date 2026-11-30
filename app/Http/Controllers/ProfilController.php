@@ -2,82 +2,64 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Akun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
+/** Profil akun sendiri: nama, nomor HP, alamat (customer), dan password. */
 class ProfilController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        /** @var Akun $akun */
-        $akun = Auth::user();
-        $akun->load('customer');
+        $akun = $request->user();
 
         return view('profil.index', [
-            'akun'     => $akun,
+            'akun' => $akun,
             'customer' => $akun->customer,
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        /** @var Akun $akun */
-        $akun = Auth::user();
-
-        $rules = [
-            'nama'  => ['required', 'string', 'max:100'],
-            'no_hp' => ['nullable', 'regex:/^[0-9+]{8,20}$/'],
-        ];
-
-        if ($akun->isCustomer()) {
-            $rules['alamat'] = ['required', 'string', 'max:500'];
-        }
-
-        $data = $request->validate($rules, [
-            'nama.required'   => 'Nama wajib diisi.',
-            'no_hp.regex'     => 'Nomor HP hanya berisi angka (8 sampai 20 digit).',
-            'alamat.required' => 'Alamat pengiriman wajib diisi.',
-        ]);
-
-        DB::transaction(function () use ($akun, $data): void {
-            $akun->nama  = $data['nama'];
-            $akun->no_hp = $data['no_hp'] ?? null;
-            $akun->save();
-
-            if ($akun->isCustomer()) {
-                $akun->customer()->updateOrCreate(
-                    ['akun_id' => $akun->id],
-                    ['alamat'  => $data['alamat']]
-                );
-            }
-        });
-
-        return redirect()->route('profil.index')->with('status', 'Profil berhasil diperbarui.');
-    }
-
-    public function updatePassword(Request $request): RedirectResponse
-    {
-        /** @var Akun $akun */
-        $akun = Auth::user();
+        $akun = $request->user();
 
         $data = $request->validate([
-            'password_lama' => ['required', 'current_password'],
-            'password'      => ['required', 'string', 'min:8', 'confirmed'],
+            'nama' => ['required', 'string', 'max:100'],
+            'no_hp' => ['nullable', 'string', 'max:30'],
+            'alamat' => ['nullable', 'string', 'max:500'],
         ], [
-            'password_lama.required'         => 'Password saat ini wajib diisi.',
-            'password_lama.current_password' => 'Password saat ini tidak sesuai.',
-            'password.required'              => 'Password baru wajib diisi.',
-            'password.min'                   => 'Password baru minimal 8 karakter.',
-            'password.confirmed'             => 'Konfirmasi password baru tidak sama.',
+            'nama.required' => 'Nama wajib diisi.',
         ]);
 
-        $akun->password = $data['password'];
+        $akun->nama = $data['nama'];
+        $akun->no_hp = $data['no_hp'] ?? null;
         $akun->save();
 
-        return redirect()->route('profil.index')->with('status', 'Password berhasil diubah.');
+        // Alamat hanya dimiliki akun customer.
+        if ($akun->customer) {
+            $akun->customer->alamat = $data['alamat'] ?? null;
+            $akun->customer->save();
+        }
+
+        return back()->with('status', 'Profil berhasil diperbarui.');
+    }
+
+    public function password(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'password_lama' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'password_lama.required' => 'Password lama wajib diisi.',
+            'password_lama.current_password' => 'Password lama tidak cocok.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password tidak sama.',
+        ]);
+
+        $request->user()->update(['password' => Hash::make($data['password'])]);
+
+        return back()->with('status', 'Password berhasil diperbarui.');
     }
 }

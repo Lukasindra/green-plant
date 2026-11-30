@@ -5,8 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
 use App\Models\PesananProduk;
+use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanPesanan;
+use App\Support\PencarianPesanan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PengirimanController extends Controller
@@ -20,7 +25,7 @@ class PengirimanController extends Controller
         $punyaKolomStatus = Schema::hasColumn('pesanan_produk', 'status_pesanan');
 
         $query = PesananProduk::query()
-            ->with(['customer.akun', 'detail'])
+            ->with(['customer.akun', 'detail', 'kurir.akun'])
             ->where('status_pembayaran', 'paid')
             ->orderByDesc('id');
 
@@ -41,17 +46,30 @@ class PengirimanController extends Controller
             }
         });
 
+        $kata = PencarianPesanan::kata($request);
+        PencarianPesanan::terapkan($query, $kata);
+
         return view('admin.pengiriman.index', [
             'pesanan' => $query->paginate(15)->withQueryString(),
-            'daftarKurir' => Karyawan::query()
+            'daftarKurir' => Karyawan::query()->with('akun')
                 ->whereHas('akun', fn ($akun) => $akun->where('role', 'kurir'))
                 ->orderBy('username')
                 ->get(),
             'status' => $status,
+            'kata' => $kata,
         ]);
     }
 
     public function aksi(Request $request, PesananProduk $pesanan): \Illuminate\Http\RedirectResponse
+    {
+        return DB::transaction(function () use ($request, $pesanan): \Illuminate\Http\RedirectResponse {
+            $segar = PesananProduk::query()->lockForUpdate()->findOrFail($pesanan->getKey());
+
+            return $this->ubahPengiriman($request, $segar);
+        });
+    }
+
+    private function ubahPengiriman(Request $request, PesananProduk $pesanan): \Illuminate\Http\RedirectResponse
     {
         $punyaKolomStatus = Schema::hasColumn((new PesananProduk)->getTable(), 'status_pesanan');
         $statusPesanan = $punyaKolomStatus ? ($pesanan->status_pesanan ?? 'diproses') : 'diproses';
@@ -71,6 +89,12 @@ class PengirimanController extends Controller
 
         $pesanan->save();
 
+        $statusBaru = $request->input('aksi') === 'kirim' ? 'dikirim' : 'selesai';
+        CatatanPesanan::catat($pesanan, $statusBaru, 'Diperbarui oleh admin pengiriman.');
+        if ($statusBaru === 'dikirim') {
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirim($pesanan, 'dikirim'));
+        }
+
         return redirect()
             ->route('admin.pengiriman.index')
             ->with('status', $pesan);
@@ -78,7 +102,7 @@ class PengirimanController extends Controller
 
     private function aksiKirim(Request $request, PesananProduk $pesanan, bool $lunas, bool $punyaKolomStatus, string $statusPesanan): ?string
     {
-        if (! $lunas || in_array($statusPesanan, ['dikirim', 'selesai'], true)) {
+        if (! $lunas || in_array($statusPesanan, ['dikirim', 'selesai', 'dibatalkan', 'perlu_tindakan'], true)) {
             return null;
         }
 
@@ -86,6 +110,10 @@ class PengirimanController extends Controller
         $kurirId = $request->validate([
             'kurir_id' => ['nullable', 'integer', 'exists:karyawan,id'],
         ])['kurir_id'] ?? null;
+        if ($kurirId !== null && ! Karyawan::query()->whereKey($kurirId)
+            ->whereHas('akun', fn ($akun) => $akun->where('role', 'kurir'))->exists()) {
+            throw ValidationException::withMessages(['kurir_id' => 'Pilih karyawan yang berperan sebagai kurir.']);
+        }
 
         $pesanan->kurir_id = $kurirId;
         $pesanan->tanggal_kirim = now()->toDateString();

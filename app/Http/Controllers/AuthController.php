@@ -4,14 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Models\Akun;
 use App\Models\Customer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function showLogin(Request $request): \Illuminate\View\View
     {
+        $kembali = $request->query('kembali');
+        if (is_string($kembali) && str_starts_with($kembali, '/') && ! str_starts_with($kembali, '//')
+            && ! str_contains($kembali, "\\") && $request->hasValidSignature()) {
+            $request->session()->put('favorit.kembali', $kembali);
+            $request->session()->forget('url.intended');
+        }
+
         return view('auth.login');
     }
 
@@ -32,6 +40,7 @@ class AuthController extends Controller
         // Admin ke dashboard admin, kurir ke daftar pengantarannya
         /** @var \App\Models\Akun $akun */ 
         $akun = Auth::user();
+        $kembaliFavorit = $request->session()->pull('favorit.kembali');
         if ($akun->isAdmin()) {
             return redirect()->route('admin.dashboard');
         }
@@ -39,7 +48,7 @@ class AuthController extends Controller
             return redirect()->route('kurir.index');
         }
 
-        return redirect()->intended(route('produk.index'));
+        return redirect()->intended($kembaliFavorit ?? route('produk.index'));
     }
 
     public function showRegister()
@@ -47,13 +56,13 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
+    public function register(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'nama'     => ['required', 'string', 'max:100'],
             'email'    => ['required', 'email', 'max:100', 'unique:akun,email'],
             'no_hp'    => ['nullable', 'regex:/^[0-9+]{8,20}$/'],
-            'alamat'   => ['required', 'string', 'max:500'],
+            'alamat'   => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'email.unique'    => 'Email ini sudah terdaftar.',
@@ -72,7 +81,7 @@ class AuthController extends Controller
             $akun->role = 'customer';              // peran selalu customer untuk pendaftaran publik
             $akun->save();
 
-            Customer::create(['akun_id' => $akun->id, 'alamat' => $data['alamat']]);
+            Customer::create(['akun_id' => $akun->id, 'alamat' => $data['alamat'] ?? null]);
 
             return $akun;
         });
@@ -80,7 +89,14 @@ class AuthController extends Controller
         Auth::login($akun);
         $request->session()->regenerate();
 
-        return redirect()->route('produk.index')->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
+        $tujuan = $request->session()->pull('url.intended');
+        $kembaliFavorit = $request->session()->pull('favorit.kembali');
+        $urlCheckout = is_string($tujuan) ? explode('?', $tujuan, 2)[0] : '';
+        $polaLangsung = str_replace('__produk__', '[0-9]+', preg_quote(route('checkout.langsung', ['produk' => '__produk__']), '~'));
+        $lanjutCheckout = $urlCheckout === route('checkout.index') || preg_match('~^'.$polaLangsung.'$~D', $urlCheckout) === 1;
+
+        return redirect()->to($lanjutCheckout ? $tujuan : ($kembaliFavorit ?? route('produk.index')))
+            ->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
     }
 
     public function logout(Request $request)

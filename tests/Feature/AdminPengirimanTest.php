@@ -97,6 +97,7 @@ class AdminPengirimanTest extends TestCase
             ->actingAs($admin)
             ->get(route('admin.pengiriman.index'))
             ->assertOk()
+            ->assertSee('data-pengiriman-kartu', false)
             ->assertSee('PSN-P-200')
             ->assertSee('Bayu Aji')
             ->assertSee('Tandai Dikirim')

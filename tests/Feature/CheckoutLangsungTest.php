@@ -115,7 +115,8 @@ class CheckoutLangsungTest extends TestCase
             ->assertOk()
             ->assertSee('Checkout Langsung')
             ->assertSee('Palem Kuning')
-            ->assertSee('x2')
+            ->assertSee('×2')
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false)
             ->assertSee('150.000');
     }
 
@@ -148,10 +149,7 @@ class CheckoutLangsungTest extends TestCase
 
         $response = $this->withSession(['cart' => [$produkKeranjang => 2]])
             ->actingAs($akun)
-            ->post(route('checkout.langsung.store', $produkLangsung), [
-                'alamat_pengiriman' => 'Jl. Mawar No. 9',
-                'qty' => 2,
-            ]);
+            ->kirimCheckoutProduk('Jl. Mawar No. 9', ['qty' => 2], $produkLangsung);
 
         $pesanan = PesananProduk::query()->firstOrFail();
 
@@ -211,10 +209,7 @@ class CheckoutLangsungTest extends TestCase
         // Submit checkout hanya untuk produkA
         $response = $this->withSession(['cart' => [$produkA => 1, $produkB => 3]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), [
-                'alamat_pengiriman' => 'Jl. Flamboyan No. 3',
-                'produk_ids' => [$produkA],
-            ]);
+            ->kirimCheckoutProduk('Jl. Flamboyan No. 3', ['produk_ids' => [$produkA]]);
 
         $pesanan = PesananProduk::query()->firstOrFail();
 
@@ -243,6 +238,69 @@ class CheckoutLangsungTest extends TestCase
             ->get(route('checkout.index', ['produk_ids' => [99999]]))
             ->assertRedirect(route('keranjang.index'))
             ->assertSessionHas('error');
+    }
+
+    public function test_checkout_sebagian_meminta_konfirmasi_ulang_saat_rincian_berubah_dengan_total_sama(): void
+    {
+        [, $akun] = $this->buatCustomer('Eko Prasetyo');
+        $produkA = $this->buatProduk('Monstera', 100000, 5);
+        $produkB = $this->buatProduk('Sansevieria', 45000, 8);
+        $pilihan = ['produk_ids' => [$produkA]];
+        $alamat = 'Jl. Flamboyan No. 3';
+        $url = route('checkout.index', $pilihan);
+        $ringkasan = $this->actingAs($akun)->withSession(['cart' => [$produkA => 1, $produkB => 3]])
+            ->get($url)->assertOk()->assertViewHas('total', 115000)->viewData('ringkasan');
+        $this->withCookie(config('session.cookie'), session()->getId());
+
+        DB::table('produk')->where('id', $produkA)->update(['harga' => 50000]);
+        $this->post(route('keranjang.ubah'), ['produk_id' => $produkA, 'aksi' => 'tambah'])
+            ->assertSessionHas('cart.' . $produkA, 2);
+        $this->post(route('checkout.store'), $pilihan + [
+            'alamat_pengiriman' => $alamat,
+            'ringkasan' => $ringkasan,
+        ])
+            ->assertRedirect($url)->assertSessionHas('error')->assertSessionHasInput('alamat_pengiriman', $alamat);
+
+        $this->assertDatabaseCount('pesanan_produk', 0);
+        $halaman = $this->get($url)->assertOk()->assertViewHas('total', 115000);
+        $this->assertSame(2, $halaman->viewData('baris')[0]['qty']);
+        $halaman->assertSee($alamat)->assertDontSee('Sansevieria');
+        $this->kirimCheckoutProduk($alamat, $pilihan)->assertRedirectContains('pembayaran/');
+        $this->assertDatabaseHas('detail_pesanan_produk', ['produk_id' => $produkA, 'qty' => 2, 'harga' => 50000]);
+        $this->assertSame([$produkB => 3], session('cart'));
+    }
+
+    public function test_checkout_langsung_meminta_konfirmasi_ulang_saat_ongkir_berubah(): void
+    {
+        [, $akun] = $this->buatCustomer('Fani Lestari');
+        $produk = $this->buatProduk('Monstera', 100000, 5);
+        $url = route('checkout.langsung', ['produk' => $produk, 'qty' => 2]);
+        $alamat = 'Jl. Melati No. 10';
+        $ringkasan = $this->actingAs($akun)->get($url)->assertOk()->viewData('ringkasan');
+
+        config(['toko.ongkir' => 25000]);
+        $this->post(route('checkout.langsung.store', $produk), [
+            'alamat_pengiriman' => $alamat,
+            'qty' => 2,
+            'ringkasan' => $ringkasan,
+        ])->assertRedirect($url)->assertSessionHas('error');
+
+        $this->assertDatabaseCount('pesanan_produk', 0);
+        $this->kirimCheckoutProduk($alamat, ['qty' => 2], $produk)->assertRedirectContains('pembayaran/');
+        $this->assertDatabaseHas('pesanan_produk', ['ongkir' => 25000, 'total_bayar' => 225000]);
+    }
+
+    public function test_checkout_keranjang_tanpa_centang_tidak_membeli_semua_produk(): void
+    {
+        [, $akun] = $this->buatCustomer('Tamu Keranjang');
+        $produk = $this->buatProduk('Monstera', 100000, 5);
+
+        $this->withSession(['cart' => [$produk => 1]])->actingAs($akun)
+            ->get(route('checkout.index', ['pilihan' => 1]))
+            ->assertRedirect(route('keranjang.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseCount('pesanan_produk', 0);
     }
 
     private function buatCustomer(string $nama): array

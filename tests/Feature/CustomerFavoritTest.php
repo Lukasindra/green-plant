@@ -109,6 +109,11 @@ class CustomerFavoritTest extends TestCase
             ->get(route('beranda'))
             ->assertOk()
             ->assertSee('aria-pressed="true"', false);
+
+        $this->get(route('produk.show', $produk))
+            ->assertOk()
+            ->assertSee('Hapus dari Favorit')
+            ->assertSee('aria-pressed="true"', false);
     }
 
     public function test_customer_can_remove_a_favorite(): void
@@ -175,6 +180,30 @@ class CustomerFavoritTest extends TestCase
         $this->actingAs($admin)
             ->get(route('favorit.index'))
             ->assertForbidden();
+    }
+
+    public function test_pendaftaran_dari_favorit_kembali_ke_katalog_tanpa_memerlukan_alamat(): void
+    {
+        Schema::create('customer', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('akun_id');
+            $table->string('alamat')->nullable();
+        });
+        $produk = $this->createProduct();
+        $asal = '/produk?q=Monstera#produk-' . $produk->id;
+        $tautan = \Illuminate\Support\Facades\URL::temporarySignedRoute('login', now()->addMinutes(30), ['kembali' => $asal]);
+        $this->get('/produk?q=Monstera')->assertOk()->assertSee($tautan);
+        $this->get($tautan)->assertOk()->assertSessionHas('favorit.kembali', $asal);
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->post(route('daftar'), [
+            'nama' => 'Pelanggan Baru',
+            'email' => 'baru@example.test',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(url($asal));
+
+        $this->assertNull(Akun::where('email', 'baru@example.test')->firstOrFail()->customer->alamat);
+        $this->assertDatabaseCount('produk_favorit', 0);
     }
 
     private function createAccount(string $nama, string $role = 'customer'): Akun

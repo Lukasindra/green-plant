@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Schema;
 
 class Akun extends Authenticatable
 {
@@ -41,18 +43,25 @@ class Akun extends Authenticatable
             ->withTimestamps();
     }
 
-    public function isAdmin(): bool
+    /** @param list<int> $produkIds
+     *  @return list<int>
+     */
+    public function favoritTampil(array $produkIds): array
     {
-        return $this->role === 'admin';
+        if (! $this->isCustomer() || $produkIds === [] || ! Schema::hasTable('produk_favorit')) {
+            return [];
+        }
+
+        return $this->favoritProduk()->whereIn('produk.id', $produkIds)->pluck('produk.id')->all();
     }
 
-    public function isKurir(): bool
-    {
-        return $this->role === 'kurir';
-    }
+    public function isAdmin(): bool    { return $this->role === 'admin'; }
+    public function isKurir(): bool    { return $this->role === 'kurir'; }
+    public function isCustomer(): bool { return $this->role === 'customer'; }
 
-    public function isCustomer(): bool
+    /** Gunakan email reset berbahasa Indonesia, bukan template bawaan Laravel. */
+    public function sendPasswordResetNotification($token): void
     {
-        return $this->role === 'customer';
+        $this->notify(new ResetPasswordNotification($token));
     }
 }

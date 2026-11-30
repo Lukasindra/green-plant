@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Produk extends Model
 {
+    public const BATAS_STOK_RENDAH = 5;
+
     protected $table = 'produk';
     public $timestamps = false;
     protected $fillable = ['kategori_id', 'nama', 'deskripsi', 'harga', 'stok', 'foto'];

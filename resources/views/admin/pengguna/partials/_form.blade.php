@@ -2,9 +2,9 @@
 
     <x-input nama="email" label="Email" tipe="email" wajib value="{{ old('email', $pengguna->email ?? '') }}" />
 
-    <x-select nama="role" label="Role">
+    <x-select nama="role" label="Peran" data-peran-pengguna>
         @foreach ($daftarRole as $peran)
-            <option value="{{ $peran }}" @selected(old('role', $pengguna->role ?? '') === $peran)>{{ ucfirst($peran) }}</option>
+            <option value="{{ $peran }}" @selected(old('role', $pengguna->role ?? '') === $peran)>{{ $peran === 'customer' ? 'Pelanggan' : ucfirst($peran) }}</option>
         @endforeach
     </x-select>
 
@@ -12,4 +12,6 @@
 
     <x-input nama="password" tipe="password" :wajib="! isset($pengguna)" :label="isset($pengguna) ? 'Password baru (kosongkan bila tidak diubah)' : 'Password'" />
 
-    <x-input nama="username" label="Username (untuk kurir)" placeholder="Wajib bila role kurir" value="{{ old('username', $pengguna->karyawan?->username ?? '') }}" />
+    <div data-username-kurir>
+        <x-input nama="username" label="Username kurir" bantuan="Diisi untuk peran Kurir." value="{{ old('username', ($pengguna->role ?? null) === 'kurir' ? ($pengguna->karyawan?->username ?? '') : '') }}" />
+    </div>

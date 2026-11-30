@@ -39,7 +39,7 @@
             <p class="text-2xl text-brand-700" aria-hidden="true">&#128176;</p>
             <h2 class="mt-2 text-sm font-semibold">Transparan &amp; Mudah</h2>
             <p class="mt-2 text-xs leading-relaxed text-gray-600">
-                Harga jelas, pesanan terlacak, dan konfirmasi pembayaran manual oleh tim kami.
+                Lihat rincian harga sebelum membayar dan cek status pesanan setelah pembayaran dikonfirmasi Midtrans.
             </p>
         </article>
     </div>
@@ -49,8 +49,8 @@
 <section class="mt-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm" aria-label="Cara memesan">
     <h2 class="text-sm font-semibold">Cara Memesan</h2>
     <ol class="mt-4 grid gap-4 text-sm text-gray-600 sm:grid-cols-4">
-        <li><span class="font-semibold text-brand-700">1.</span> Pilih produk atau jasa, lalu masukkan ke keranjang.</li>
-        <li><span class="font-semibold text-brand-700">2.</span> Isi alamat pengiriman di halaman checkout.</li>
+        <li><span class="font-semibold text-brand-700">1.</span> Tambahkan produk ke keranjang atau pilih jasa dari katalog.</li>
+        <li><span class="font-semibold text-brand-700">2.</span> Isi alamat pengiriman atau ajukan jadwal pengerjaan jasa.</li>
         <li><span class="font-semibold text-brand-700">3.</span> Bayar lewat jendela Midtrans (QRIS, e-wallet, transfer, atau kartu).</li>
         <li><span class="font-semibold text-brand-700">4.</span> Setelah lunas, pesanan dikirim atau jasa dikerjakan.</li>
     </ol>
