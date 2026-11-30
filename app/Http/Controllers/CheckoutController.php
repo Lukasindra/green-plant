@@ -179,7 +179,7 @@ class CheckoutController extends Controller
         }
 
         return redirect()->route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id])
-            ->with('status', 'Pesanan berhasil dibuat. Selesaikan pembayaran pada jendela yang terbuka.');
+            ->with('status', 'Pesanan berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.');
     }
 
     private function pesanError(\Throwable $e): string

@@ -143,6 +143,6 @@ class JasaController extends Controller
         }
 
         return redirect()->route('payment.show', ['tipe' => 'jasa', 'pesanan' => $pesanan->id])
-            ->with('status', 'Pemesanan jasa berhasil dibuat. Selesaikan pembayaran pada jendela yang terbuka.');
+            ->with('status', 'Pemesanan jasa berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.');
     }
 }

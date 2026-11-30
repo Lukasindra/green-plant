@@ -90,9 +90,11 @@
 
         <p id="status-cek" class="mt-3 text-xs text-gray-500" role="status" aria-live="polite"></p>
 
-        <p class="mt-5 border-t border-gray-200 pt-4 text-center text-xs text-gray-400">
-            Sandbox Midtrans &mdash; gunakan kartu uji atau QRIS sandbox. Tidak ada uang sungguhan yang ditransfer.
-        </p>
+        @if (! config('midtrans.is_production'))
+            <p class="mt-5 border-t border-gray-200 pt-4 text-center text-xs text-gray-400">
+                Mode sandbox Midtrans &mdash; gunakan kartu uji atau QRIS sandbox. Tidak ada uang sungguhan yang ditransfer.
+            </p>
+        @endif
     </section>
 </div>
 
@@ -106,6 +108,7 @@
                 var token      = {{ Illuminate\Support\Js::from($pesanan->snap_token) }};
                 var tombol     = document.getElementById('tombol-bayar');
                 var pesanTutup = document.getElementById('pesan-tutup');
+                var labelAsli  = tombol ? tombol.textContent : 'Bayar Sekarang';
 
                 function tampilPesan(teks) {
                     if (! pesanTutup) return;
@@ -113,13 +116,23 @@
                     pesanTutup.classList.remove('hidden');
                 }
 
+                function nonaktifkanTombol() {
+                    if (! tombol) return;
+                    tombol.disabled = true;
+                    tombol.setAttribute('aria-busy', 'true');
+                    tombol.textContent = 'Membuka jendela pembayaran…';
+                }
+
                 function aktifkanTombol() {
-                    if (tombol) tombol.removeAttribute('disabled');
+                    if (! tombol) return;
+                    tombol.disabled = false;
+                    tombol.removeAttribute('aria-busy');
+                    tombol.textContent = labelAsli;
                 }
 
                 function bukaSnap() {
                     if (pesanTutup) pesanTutup.classList.add('hidden');
-                    if (tombol) tombol.setAttribute('disabled', 'disabled');
+                    nonaktifkanTombol();
 
                     if (! window.snap) {
                         tampilPesan('Jendela pembayaran Midtrans gagal dimuat. Periksa koneksi lalu coba lagi.');
@@ -145,10 +158,6 @@
                 }
 
                 if (tombol) tombol.addEventListener('click', bukaSnap);
-
-                @if (! request()->boolean('menunggu'))
-                    bukaSnap();   // popup langsung terbuka saat halaman dibuka
-                @endif
             })();
         </script>
     @else

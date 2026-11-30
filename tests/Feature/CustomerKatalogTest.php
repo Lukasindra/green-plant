@@ -110,4 +110,24 @@ class CustomerKatalogTest extends TestCase
             ->assertOk()
             ->assertSee('Perawatan Rutin');
     }
+
+    public function test_produk_di_atas_satu_juta_tetap_tampil_tanpa_filter_harga(): void
+    {
+        DB::table('produk')->insert([
+            'kategori_id' => 1,
+            'nama' => 'Bonsai Premium',
+            'deskripsi' => 'Bonsai koleksi berukuran besar',
+            'harga' => 2500000,
+            'stok' => 2,
+            'foto' => null,
+        ]);
+
+        $this->get('/produk')
+            ->assertOk()
+            ->assertSee('Bonsai Premium');
+
+        $this->get('/produk?maks=100000')
+            ->assertOk()
+            ->assertDontSee('Bonsai Premium');
+    }
 }

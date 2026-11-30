@@ -2,6 +2,10 @@
 
 @section('judul', 'Invoice ' . ($pesanan->invoice_number ?? $pesanan->kode))
 
+@section('kembali', auth()->user()?->isAdmin()
+    ? route($tipe === 'jasa' ? 'admin.pesanan.jasa.show' : 'admin.pesanan.produk.show', $pesanan)
+    : route($tipe === 'jasa' ? 'pesanan-jasa.show' : 'pesanan.show', $pesanan))
+
 @section('isi')
 @php
     $akun = $pesanan->customer?->akun;

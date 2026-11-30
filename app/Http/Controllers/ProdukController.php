@@ -22,9 +22,15 @@ class ProdukController extends Controller
         ]);
 
         $kategoriAktif = $data['kategori'] ?? null;
-        $maks          = $data['maks'] ?? 1000000;
-        $urut          = $data['urut'] ?? 'terbaru';
         $q             = trim((string) ($data['q'] ?? ''));
+        $urut          = $data['urut'] ?? 'terbaru';
+
+        // Batas slider mengikuti harga produk tertinggi supaya produk mahal
+        // tidak otomatis tersaring keluar dari katalog.
+        $hargaTertinggi = (int) (Produk::max('harga') ?? 0);
+        $hargaMaksimum  = min(100000000, max(1000000, (int) (ceil($hargaTertinggi / 100000) * 100000)));
+        $maks           = $data['maks'] ?? $hargaMaksimum;
+        $batasHarga     = max($hargaMaksimum, (int) $maks);
 
         $query = Produk::with('kategori')->where('harga', '<=', $maks);
 
@@ -45,6 +51,7 @@ class ProdukController extends Controller
             'kategori'      => Kategori::where('tipe', 'produk')->orderBy('nama')->get(),
             'kategoriAktif' => $kategoriAktif,
             'maks'          => $maks,
+            'batasHarga'    => $batasHarga,
             'urut'          => $urut,
             'q'             => $q,
         ]);

@@ -4,8 +4,6 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('judul', 'Beranda') | Green Plant</title>
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=poppins:400,500,600,700" rel="stylesheet" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         #menu-mobile { transform: translateX(100%); transition: transform .2s ease; }
@@ -93,7 +91,8 @@
 
     <div id="menu-backdrop" class="pointer-events-none fixed inset-0 z-30 bg-black/50 md:hidden" aria-hidden="true"></div>
 
-    <div id="menu-mobile" class="fixed inset-y-0 right-0 z-40 w-64 overflow-y-auto bg-white shadow-xl md:hidden" aria-label="Menu utama">
+    <div id="menu-mobile" class="fixed inset-y-0 right-0 z-40 w-64 overflow-y-auto bg-white shadow-xl md:hidden"
+         role="dialog" aria-modal="true" aria-label="Menu utama" aria-hidden="true" inert>
         <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
             <x-logo />
             <button id="menu-close" type="button" aria-label="Tutup menu"
@@ -142,16 +141,16 @@
 
     <main id="isi-utama" tabindex="-1" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 outline-none">
         @if (session('status'))
-            <div class="mb-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') }}</div>
+            <div role="status" aria-live="polite" class="mb-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') }}</div>
         @endif
         @if (session('error'))
-            <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
+            <div role="alert" class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
         @endif
         @if (session('info'))
-            <div class="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">{{ session('info') }}</div>
+            <div role="status" aria-live="polite" class="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">{{ session('info') }}</div>
         @endif
         @if (session('peringatan'))
-            <div class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('peringatan') }}</div>
+            <div role="alert" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ session('peringatan') }}</div>
         @endif
 
         @yield('isi')
@@ -197,21 +196,36 @@
             var tombolBuka = document.getElementById('menu-toggle');
             if (!tombolBuka) return;
 
+            var laci = document.getElementById('menu-mobile');
+            var tombolTutup = document.getElementById('menu-close');
+
             function aturStatus(terbuka) {
                 html.classList.toggle('menu-open', terbuka);
                 tombolBuka.setAttribute('aria-expanded', terbuka ? 'true' : 'false');
+                laci.inert = ! terbuka;
+                laci.setAttribute('aria-hidden', terbuka ? 'false' : 'true');
+
+                if (terbuka) {
+                    tombolTutup.focus();
+                } else if (laci.contains(document.activeElement)) {
+                    tombolBuka.focus();
+                }
             }
 
             tombolBuka.addEventListener('click', function () {
                 aturStatus(!html.classList.contains('menu-open'));
             });
-            document.getElementById('menu-close').addEventListener('click', function () { aturStatus(false); });
+            tombolTutup.addEventListener('click', function () { aturStatus(false); });
             document.getElementById('menu-backdrop').addEventListener('click', function () { aturStatus(false); });
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') aturStatus(false);
             });
             document.querySelectorAll('#menu-mobile nav a').forEach(function (a) {
                 a.addEventListener('click', function () { aturStatus(false); });
+            });
+
+            window.matchMedia('(min-width: 768px)').addEventListener('change', function (e) {
+                if (e.matches) aturStatus(false);
             });
         })();
 

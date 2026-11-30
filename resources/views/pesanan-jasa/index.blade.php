@@ -17,13 +17,13 @@
         <table class="w-full text-left text-sm">
             <thead class="bg-gray-50 text-xs text-gray-500">
                 <tr>
-                    <th class="px-4 py-3 font-medium">Kode</th>
-                    <th class="px-4 py-3 font-medium">Tanggal</th>
-                    <th class="px-4 py-3 font-medium">Jadwal</th>
-                    <th class="px-4 py-3 font-medium">Total</th>
-                    <th class="px-4 py-3 font-medium">Pembayaran</th>
-                    <th class="px-4 py-3 font-medium">Status</th>
-                    <th class="px-4 py-3"></th>
+                    <th scope="col" class="px-4 py-3 font-medium">Kode</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Tanggal</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Jadwal</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Total</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Pembayaran</th>
+                    <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                    <th scope="col" class="px-4 py-3"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
