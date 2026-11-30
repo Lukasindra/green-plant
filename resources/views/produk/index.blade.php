@@ -98,7 +98,7 @@
         @if ($produk->isNotEmpty())
             <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 @foreach ($produk as $p)
-                    <x-produk-card :produk="$p" :parameter="$parameterKatalog" />
+                    <x-produk-card :produk="$p" :parameter="$parameterKatalog" :favorit-produk-ids="$favoritProdukIds" />
                 @endforeach
             </div>
             <div class="mt-6">{{ $produk->links() }}</div>

@@ -395,9 +395,11 @@ class PembayaranService
             }
 
             // Pesanan produk yang baru lunas dipindah ke antrean "siap kirim" admin.
-            if ($tipe === 'produk'
+            if (
+                $tipe === 'produk'
                 && Schema::hasColumn($tabel, 'status_pesanan')
-                && in_array($segar->status_pesanan, ['menunggu_pembayaran', 'diproses'], true)) {
+                && in_array($segar->status_pesanan, ['menunggu_pembayaran', 'diproses'], true)
+            ) {
                 $segar->status_pesanan = 'dibayar';
             }
 
@@ -437,7 +439,7 @@ class PembayaranService
         return $peringatan;
     }
 
-    /** @param array{status: string, peringatan: ?string} */
+    /** @return array{status: string, peringatan: ?string} */
     private function terapkan($pesanan, string $tipe, string $status, ?string $fraud): array
     {
         $fraud = $fraud === null ? null : strtolower($fraud);

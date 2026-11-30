@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\StokTidakCukup;
+use App\Models\Akun;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\MidtransService;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -200,7 +202,8 @@ class PaymentController extends Controller
 
     private function mintaToken(string $tipe, $pesanan, string $orderId): string
     {
-        $akun    = auth()->user();
+        /** @var Akun $akun */
+        $akun    = Auth::user();
         $layanan = app(MidtransService::class);
 
         if ($tipe === 'jasa') {

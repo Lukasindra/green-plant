@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Jasa;
 use App\Models\Produk;
 use Illuminate\Database\QueryException;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Auth;
 
 class BerandaController extends Controller
 {
@@ -24,6 +26,10 @@ class BerandaController extends Controller
             $jasa = collect();
         }
 
-        return view('beranda.index', compact('produk', 'jasa'));
+        /** @var Akun|null $akun */
+        $akun = Auth::user();
+        $favoritProdukIds = $akun?->favoritTampil($produk->pluck('id')->all()) ?? [];
+
+        return view('beranda.index', compact('produk', 'jasa', 'favoritProdukIds'));
     }
 }

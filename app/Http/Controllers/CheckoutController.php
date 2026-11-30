@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\StokTidakCukup;
+use App\Models\Akun;
+use App\Models\Customer;
 use App\Models\DetailPesananProduk;
 use App\Models\PesananProduk;
 use App\Models\Produk;
@@ -23,9 +25,19 @@ use Illuminate\View\View;
 class CheckoutController extends Controller
 {
     // Mengubah isi keranjang (session) menjadi baris + subtotal. Harga SELALU dari database.
-    private function hitungKeranjang(): array
+    private function hitungKeranjang(?array $terpilih = null): array
     {
-        $cart   = session('cart', []);
+        $cart = session('cart', []);
+
+        if ($terpilih !== null) {
+            $izin = array_flip($terpilih);
+            $cart = array_filter(
+                $cart,
+                fn ($qty, $id) => isset($izin[(int) $id]),
+                ARRAY_FILTER_USE_BOTH
+            );
+        }
+
         $produk = Produk::whereIn('id', array_keys($cart))->get()->keyBy('id');
 
         $baris    = [];
@@ -45,40 +57,90 @@ class CheckoutController extends Controller
         return [$baris, $subtotal];
     }
 
-    private function customerAtauTolak()
+    /** @return list<int>|null */
+    private function ambilTerpilih(Request $request): ?array
     {
-        $customer = Auth::user()->customer;
+        if (! $request->has('produk_ids') && ! $request->boolean('pilihan')) {
+            return null;
+        }
+
+        $data = $request->validate([
+            'produk_ids' => ['sometimes', 'array'],
+            'produk_ids.*' => ['required', 'integer', 'min:1'],
+        ]);
+
+        return array_values(array_unique(array_map('intval', $data['produk_ids'] ?? [])));
+    }
+
+    private function customerAtauTolak(): Customer
+    {
+        /** @var Akun $akun */
+        $akun     = Auth::user();
+        $customer = $akun->customer;
         abort_if(! $customer, 403, 'Checkout hanya untuk akun customer.');
 
         return $customer;
     }
 
-    public function index(): View|RedirectResponse
+    public function index(Request $request): View|RedirectResponse
     {
         $customer = $this->customerAtauTolak();
-        [$baris, $subtotal] = $this->hitungKeranjang();
-
-        if (count($baris) !== count(session('cart', []))
-            || collect($baris)->contains(fn (array $item): bool => $item['produk']->stok < $item['qty'])) {
-            return redirect()->route('keranjang.index');
-        }
+        $terpilih = $this->ambilTerpilih($request);
+        [$baris, $subtotal] = $this->hitungKeranjang($terpilih);
 
         if (empty($baris)) {
-            return redirect()->route('keranjang.index')->with('error', 'Keranjang Anda masih kosong.');
+            $pesan = $terpilih !== null
+                ? 'Pilih minimal satu produk di keranjang untuk checkout.'
+                : 'Keranjang Anda masih kosong.';
+
+            return redirect()->route('keranjang.index')->with('error', $pesan);
+        }
+
+        if (count($baris) !== count($terpilih ?? session('cart', []))
+            || collect($baris)->contains(fn (array $item): bool => $item['produk']->stok < $item['qty'])) {
+            return redirect()->route('keranjang.index')->with('error', 'Keranjang berubah. Periksa kembali pilihan produk.');
         }
 
         $ongkir = Toko::ongkir();
 
         return view('checkout.index', [
-            'baris'    => $baris,
-            'subtotal' => $subtotal,
-            'ongkir'   => $ongkir,
-            'total'    => $subtotal + $ongkir,
-            'alamat'   => $customer->alamat,
+            'baris'          => $baris,
+            'subtotal'       => $subtotal,
+            'ongkir'         => $ongkir,
+            'total'          => $subtotal + $ongkir,
+            'alamat'         => $customer->alamat,
+            'produkTerpilih' => $terpilih,
         ]);
     }
 
-    public function store(Request $request)
+    public function langsung(Request $request, Produk $produk): View|RedirectResponse
+    {
+        $customer = $this->customerAtauTolak();
+
+        $data = $request->validate(['qty' => ['sometimes', 'required', 'integer', 'min:1', 'max:1000']]);
+        $qty = (int) ($data['qty'] ?? 1);
+
+        if ($produk->stok < 1 || $produk->stok < $qty) {
+            return redirect()->route('produk.show', $produk)
+                ->with('error', "Stok {$produk->nama} tidak mencukupi.");
+        }
+
+        $subtotal = $produk->harga * $qty;
+        $ongkir   = Toko::ongkir();
+
+        return view('checkout.index', [
+            'baris'        => [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]],
+            'subtotal'     => $subtotal,
+            'ongkir'       => $ongkir,
+            'total'        => $subtotal + $ongkir,
+            'alamat'       => $customer->alamat,
+            'langsung'     => true,
+            'qtyLangsung'  => $qty,
+            'formAction'   => route('checkout.langsung.store', $produk),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $customer = $this->customerAtauTolak();
 
@@ -88,10 +150,19 @@ class CheckoutController extends Controller
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
         ]);
 
-        [$baris, $subtotal] = $this->hitungKeranjang();
+        $terpilih = $this->ambilTerpilih($request);
+        [$baris, $subtotal] = $this->hitungKeranjang($terpilih);
 
         if (empty($baris)) {
-            return redirect()->route('keranjang.index')->with('error', 'Keranjang Anda masih kosong.');
+            $pesan = $terpilih !== null
+                ? 'Pilih minimal satu produk di keranjang untuk checkout.'
+                : 'Keranjang Anda masih kosong.';
+
+            return redirect()->route('keranjang.index')->with('error', $pesan);
+        }
+
+        if (count($baris) !== count($terpilih ?? session('cart', []))) {
+            return redirect()->route('keranjang.index')->with('error', 'Keranjang berubah. Periksa kembali pilihan produk.');
         }
 
         // Cek stok terakhir sebelum pesanan dibuat
@@ -102,19 +173,57 @@ class CheckoutController extends Controller
             }
         }
 
+        $idsDibeli = array_map(fn ($b) => (int) $b['produk']->id, $baris);
+
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $idsDibeli);
+    }
+
+    public function storeLangsung(Request $request, Produk $produk): RedirectResponse
+    {
+        $customer = $this->customerAtauTolak();
+
+        $data = $request->validate([
+            'alamat_pengiriman' => ['required', 'string', 'max:500'],
+            'qty'               => ['required', 'integer', 'min:1', 'max:1000'],
+        ], [
+            'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
+            'qty.required'               => 'Jumlah pembelian wajib diisi.',
+            'qty.min'                    => 'Jumlah pembelian minimal 1.',
+        ]);
+
+        $qty = (int) $data['qty'];
+
+        if ($produk->stok < $qty) {
+            return redirect()->route('produk.show', $produk)
+                ->with('error', "Stok {$produk->nama} tidak mencukupi.");
+        }
+
+        $subtotal = $produk->harga * $qty;
+        $baris    = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
+
+        // Checkout langsung tidak menghapus isi keranjang yang sudah ada.
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, []);
+    }
+
+    /**
+     * @param list<array{produk: Produk, qty: int, subtotal: int}> $baris
+     * @param list<int> $hapusDariKeranjang
+     */
+    private function prosesCheckout(Customer $customer, string $alamatPengiriman, array $baris, int $subtotal, array $hapusDariKeranjang): RedirectResponse
+    {
         $ongkir = Toko::ongkir();
 
         // Satu record pesanan (status unpaid) + Snap token; stok fisik dipotong setelah
         // Midtrans sukses, tetapi stok sudah direservasi di sini agar tidak overselling.
         try {
-            $pesanan = DB::transaction(function () use ($customer, $data, $baris, $subtotal, $ongkir) {
+            $pesanan = DB::transaction(function () use ($customer, $alamatPengiriman, $baris, $subtotal, $ongkir): PesananProduk {
                 $punyaStatusPesanan = Schema::hasColumn('pesanan_produk', 'status_pesanan');
 
                 $pesanan = new PesananProduk([
                     'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
                     'customer_id'       => $customer->id,
                     'tanggal_pesan'     => now('Asia/Jakarta')->toDateString(),
-                    'alamat_pengiriman' => $data['alamat_pengiriman'],
+                    'alamat_pengiriman' => $alamatPengiriman,
                 ]);
                 $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
                 $pesanan->ongkir         = $ongkir;
@@ -145,12 +254,28 @@ class CheckoutController extends Controller
                 return $pesanan;
             });
         } catch (StokTidakCukup $e) {
-            return redirect()->route('keranjang.index')->with('error', $e->getMessage());
+            return ($hapusDariKeranjang === []
+                ? redirect()->route('produk.show', $baris[0]['produk'])
+                : redirect()->route('keranjang.index'))
+                ->with('error', $e->getMessage());
         }
 
-        // Order sudah sah tersimpan: kosongkan keranjang sekarang juga.
-        // Kalau pembuatan token gagal, user tetap hanya punya SATU order (bayar lewat "Coba Bayar Ulang").
-        session()->forget('cart');
+        // Order sudah sah tersimpan: hapus hanya produk yang di-checkout dari keranjang.
+        if (! empty($hapusDariKeranjang)) {
+            $cart = session('cart', []);
+            foreach ($hapusDariKeranjang as $idHapus) {
+                unset($cart[$idHapus]);
+            }
+
+            if (empty($cart)) {
+                session()->forget('cart');
+            } else {
+                session(['cart' => $cart]);
+            }
+        }
+
+        /** @var Akun $akun */
+        $akun = Auth::user();
 
         CatatanPesanan::catat($pesanan, 'dibuat', 'Pesanan dibuat, menunggu pembayaran.');
         PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'produk');
@@ -170,9 +295,9 @@ class CheckoutController extends Controller
                     $ongkir
                 ),
                 [
-                    'nama'  => Auth::user()->nama,
-                    'email' => Auth::user()->email,
-                    'no_hp' => Auth::user()->no_hp,
+                    'nama'  => $akun->nama,
+                    'email' => $akun->email,
+                    'no_hp' => $akun->no_hp,
                 ],
                 $pesanan->pembayaran_kedaluwarsa_pada
             );

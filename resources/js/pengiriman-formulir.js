@@ -2,7 +2,12 @@ const sedangDikirim = new Map();
 
 document.addEventListener('submit', (event) => {
     const formulir = event.target;
-    if (!(formulir instanceof HTMLFormElement) || formulir.method !== 'post' || event.defaultPrevented) {
+    if (!(formulir instanceof HTMLFormElement) || event.defaultPrevented) {
+        return;
+    }
+    const tombol = event.submitter;
+    const metode = tombol?.getAttribute('formmethod') ?? formulir.method;
+    if (metode.toLowerCase() !== 'post') {
         return;
     }
     if (sedangDikirim.has(formulir)) {
@@ -10,7 +15,6 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    const tombol = event.submitter;
     if (!(tombol instanceof HTMLButtonElement)) {
         return;
     }

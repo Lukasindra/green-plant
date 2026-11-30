@@ -56,17 +56,19 @@ class KeranjangController extends Controller
     {
         $data = $request->validate([
             'produk_id' => ['required', 'integer', 'exists:produk,id'],
+            'qty'       => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
 
         $produk = Produk::findOrFail($data['produk_id']);
+        $tambah = (int) ($data['qty'] ?? 1);
         $cart   = session('cart', []);
         $sudah  = $cart[$produk->id] ?? 0;
 
-        if ($sudah + 1 > $produk->stok) {
+        if ($sudah + $tambah > $produk->stok) {
             return back()->with('error', "Stok {$produk->nama} tidak mencukupi.");
         }
 
-        $cart[$produk->id] = $sudah + 1;
+        $cart[$produk->id] = $sudah + $tambah;
         session(['cart' => $cart]);
 
         return back()->with('status', "{$produk->nama} ditambahkan ke keranjang.");

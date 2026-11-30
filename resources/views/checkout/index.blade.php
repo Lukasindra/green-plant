@@ -4,10 +4,18 @@
 
 @section('isi')
 <x-langkah-checkout :aktif="2" />
-<h1 class="mb-4 text-xl font-semibold">Checkout</h1>
+<h1 class="mb-4 text-xl font-semibold">{{ ! empty($langsung) ? 'Checkout Langsung' : 'Checkout' }}</h1>
 
-<form method="POST" action="{{ route('checkout.store') }}" class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
+<form method="POST" action="{{ $formAction ?? route('checkout.store') }}" class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
     @csrf
+    @if (! empty($langsung))
+        <input type="hidden" name="qty" value="{{ $qtyLangsung }}">
+    @endif
+    @if (! empty($produkTerpilih))
+        @foreach ($produkTerpilih as $idTerpilih)
+            <input type="hidden" name="produk_ids[]" value="{{ $idTerpilih }}">
+        @endforeach
+    @endif
 
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h2 class="mb-3 text-base font-semibold">Pengiriman</h2>

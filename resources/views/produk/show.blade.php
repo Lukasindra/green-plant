@@ -21,16 +21,30 @@
             <p class="mt-3 inline-flex rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">Stok habis</p>
         @endif
 
-        <form method="POST" action="{{ route('keranjang.tambah') }}" class="mt-5 border-t border-gray-200 pt-4">
-            @csrf
-            <input type="hidden" name="produk_id" value="{{ $produk->id }}">
-            @if ($produk->stok > 0)
-                <x-button class="w-full py-3">Tambah ke Keranjang</x-button>
-                <p class="mt-2 text-center text-xs text-gray-500">Jumlah bisa diatur di halaman keranjang.</p>
-            @else
-                <x-button class="w-full py-3" disabled>Stok Habis</x-button>
-            @endif
-        </form>
+        @if ($produk->stok > 0)
+            @php
+                $maksJumlah = min(1000, $produk->stok);
+                $jumlahLama = old('qty', 1);
+            @endphp
+            <form method="GET" action="{{ route('checkout.langsung', $produk) }}" class="mt-5 border-t border-gray-200 pt-4">
+                <div class="mb-4 flex flex-wrap items-center gap-3">
+                    <label for="qty-produk" class="text-sm font-medium text-gray-700">Jumlah</label>
+                    <input type="number" id="qty-produk" name="qty" min="1" max="{{ $maksJumlah }}" value="{{ is_scalar($jumlahLama) ? $jumlahLama : 1 }}"
+                        required inputmode="numeric" aria-describedby="batas-qty-produk"
+                        class="w-24 rounded-lg border border-gray-300 px-3 py-2 text-center text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                    <span id="batas-qty-produk" class="text-xs text-gray-600">Maks. {{ number_format($maksJumlah, 0, ',', '.') }} unit</span>
+                </div>
+                @error('qty') <p class="mb-3 text-sm text-red-700">{{ $message }}</p> @enderror
+
+                <div class="grid gap-2.5 sm:grid-cols-2">
+                    <x-button type="submit" class="w-full py-3">Beli Sekarang</x-button>
+                    <x-button type="submit" formmethod="post" :formaction="route('keranjang.tambah', ['produk_id' => $produk->id])"
+                        name="_token" :value="csrf_token()" varian="brand-outline" class="w-full py-3">
+                        Tambah ke Keranjang
+                    </x-button>
+                </div>
+            </form>
+        @endif
     </section>
 
     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white p-3 sm:p-5 lg:col-start-1 lg:row-start-1">
@@ -45,7 +59,7 @@
         <h2 class="mb-4 text-lg font-semibold">Produk Serupa</h2>
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             @foreach ($terkait as $t)
-                <x-produk-card :produk="$t" :parameter="$parameterKatalog" />
+                <x-produk-card :produk="$t" :parameter="$parameterKatalog" :favorit-produk-ids="$favoritProdukIds" />
             @endforeach
         </div>
     </section>

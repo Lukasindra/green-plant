@@ -239,7 +239,7 @@ class KeandalanOperasionalTest extends TestCase
         $produk = Produk::firstOrFail();
 
         $this->withSession(['cart' => [$produk->id => 1]])->get(route('keranjang.index'))
-            ->assertSee('href="'.route('checkout.index').'"', false)
+            ->assertSee('action="'.route('checkout.index').'"', false)
             ->assertSee('Login untuk Checkout');
         $this->get(route('checkout.index'))->assertRedirect(route('login'));
         $this->post(route('login'), ['email' => $pelanggan->email, 'password' => 'password-uji'])
@@ -251,7 +251,8 @@ class KeandalanOperasionalTest extends TestCase
     {
         $produk = Produk::firstOrFail();
 
-        $this->withSession(['cart' => [$produk->id => 1]])->get(route('checkout.index'))
+        $tujuan = route('checkout.index', ['pilihan' => 1, 'produk_ids' => [$produk->id]]);
+        $this->withSession(['cart' => [$produk->id => 1]])->get($tujuan)
             ->assertRedirect(route('login'));
         $this->get(route('daftar'))->assertOk();
         $this->post(route('daftar'), [
@@ -260,7 +261,7 @@ class KeandalanOperasionalTest extends TestCase
             'alamat' => 'Jl. Contoh No. 5',
             'password' => 'password-uji',
             'password_confirmation' => 'password-uji',
-        ])->assertRedirect(route('checkout.index'))->assertSessionHas('cart', [$produk->id => 1]);
+        ])->assertRedirect($tujuan)->assertSessionHas('cart', [$produk->id => 1]);
     }
 
     public function test_paid_order_with_stock_issue_explains_next_action_without_shipping_progress(): void

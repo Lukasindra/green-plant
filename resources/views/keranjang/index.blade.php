@@ -19,10 +19,20 @@
 @endif
 
 @if (count($baris))
+    <p role="note" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        Pilih produk yang ingin dibayar. Stok direservasi setelah pesanan berhasil dibuat.
+    </p>
+
     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        {{-- Judul kolom (layar lebar) --}}
-        <div class="hidden grid-cols-[minmax(0,1fr)_110px_14rem_120px_50px] gap-3 border-b border-gray-200 bg-gray-50 px-4 py-3 text-xs font-medium text-gray-500 lg:grid">
-            <span>Produk</span><span>Harga</span><span>Jumlah</span><span>Subtotal</span><span>Aksi</span>
+        <div class="border-b border-gray-200 bg-gray-50 px-4 py-3 text-xs font-medium text-gray-700 lg:grid lg:grid-cols-[minmax(0,1fr)_110px_14rem_120px_50px] lg:gap-3">
+            <label class="inline-flex cursor-pointer items-center gap-2">
+                <input type="checkbox" id="pilih-semua-keranjang" checked hidden class="h-4 w-4 accent-brand-700">
+                Pilih semua produk
+            </label>
+            <span class="hidden lg:inline">Harga</span>
+            <span class="hidden lg:inline">Jumlah</span>
+            <span class="hidden lg:inline">Subtotal</span>
+            <span class="hidden lg:inline">Aksi</span>
         </div>
 
         @foreach ($baris as $b)
@@ -35,12 +45,16 @@
 
                 {{-- Produk --}}
                 <div class="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1">
+                    <input type="checkbox" name="produk_ids[]" value="{{ $p->id }}" form="form-checkout-keranjang"
+                        class="pilih-item-keranjang h-4 w-4 shrink-0 accent-brand-700"
+                        data-subtotal="{{ $b['subtotal'] }}" aria-label="Pilih {{ $p->nama }}" checked>
                     <div class="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-50">
                         <x-gambar-produk :foto="$p->foto" :nama="$p->nama" />
                     </div>
                     <div>
                         <p class="wrap-anywhere text-sm font-semibold">{{ $p->nama }}</p>
                         <p class="text-xs text-gray-500">{{ $p->kategori?->nama }}</p>
+                        <p class="mt-1 text-xs text-gray-500">Stok tersedia: {{ number_format($p->stok) }} unit</p>
                     </div>
                 </div>
 
@@ -100,16 +114,69 @@
         @endforeach
     </div>
 
-    <div class="mt-4 flex items-center justify-end gap-6">
-        <span class="text-sm text-gray-600">Total Belanja</span>
-        <span class="text-lg font-semibold text-brand-700">Rp {{ number_format($total, 0, ',', '.') }}</span>
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-x-6 gap-y-1" aria-live="polite">
+        <span class="text-sm text-gray-600">Total Belanja (<span id="jumlah-terpilih">{{ count($baris) }}</span> produk)</span>
+        <span id="total-terpilih" class="text-lg font-semibold text-brand-700">Rp {{ number_format($total, 0, ',', '.') }}</span>
     </div>
 
     <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-between">
         <x-button varian="outline" href="{{ route('produk.index') }}" class="w-full sm:w-auto">&larr; Lanjut Belanja</x-button>
 
-        <x-button :href="route('checkout.index')" class="w-full sm:w-auto">{{ auth()->check() ? 'Checkout' : 'Login untuk Checkout' }}</x-button>
+        <form id="form-checkout-keranjang" method="GET" action="{{ route('checkout.index') }}" class="w-full sm:w-auto">
+            <input type="hidden" name="pilihan" value="1">
+            <x-button id="tombol-checkout-keranjang" type="submit" class="w-full sm:w-auto">
+                {{ auth()->check() ? 'Checkout' : 'Login untuk Checkout' }}
+            </x-button>
+        </form>
     </div>
+
+    <script>
+        (function () {
+            var pilihSemua = document.getElementById('pilih-semua-keranjang');
+            var items = Array.prototype.slice.call(document.querySelectorAll('.pilih-item-keranjang'));
+            var totalEl = document.getElementById('total-terpilih');
+            var jumlahEl = document.getElementById('jumlah-terpilih');
+            var tombolEl = document.getElementById('tombol-checkout-keranjang');
+            var labelCheckout = tombolEl.textContent.trim();
+
+            if (!pilihSemua || !items.length) return;
+
+            function formatRupiah(angka) {
+                return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
+            }
+
+            function sinkronkan() {
+                var terpilih = items.filter(function (cb) { return cb.checked; });
+                var total = terpilih.reduce(function (acc, cb) {
+                    return acc + (Number(cb.dataset.subtotal) || 0);
+                }, 0);
+
+                pilihSemua.checked = terpilih.length === items.length;
+                pilihSemua.indeterminate = terpilih.length > 0 && terpilih.length < items.length;
+
+                if (totalEl) totalEl.textContent = formatRupiah(total);
+                if (jumlahEl) jumlahEl.textContent = String(terpilih.length);
+
+                tombolEl.disabled = terpilih.length === 0;
+                tombolEl.textContent = terpilih.length > 0
+                    ? labelCheckout + ' (' + terpilih.length + ')'
+                    : 'Pilih produk untuk checkout';
+            }
+
+            pilihSemua.hidden = false;
+            pilihSemua.addEventListener('change', function () {
+                items.forEach(function (cb) { cb.checked = pilihSemua.checked; });
+                sinkronkan();
+            });
+
+            items.forEach(function (cb) {
+                cb.addEventListener('change', sinkronkan);
+            });
+
+            window.addEventListener('pageshow', sinkronkan);
+            sinkronkan();
+        })();
+    </script>
 @else
     <div class="rounded-xl border border-dashed border-gray-300 bg-white p-10 text-center">
         <p class="font-semibold text-gray-800">Keranjang Anda masih kosong.</p>

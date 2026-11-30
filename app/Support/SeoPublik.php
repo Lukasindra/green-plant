@@ -27,8 +27,8 @@ class SeoPublik
     public static function metadata(string $judul): ?array
     {
         $rute = request()->route()?->getName();
-        $produk = request()->route('produk');
-        $jasa = request()->route('jasa');
+        $produk = $rute === 'produk.show' ? request()->route('produk') : null;
+        $jasa = $rute === 'jasa.show' ? request()->route('jasa') : null;
         $item = $produk instanceof Produk ? $produk : ($jasa instanceof Jasa ? $jasa : null);
 
         if (! isset(self::HALAMAN[$rute]) && ! $item) {

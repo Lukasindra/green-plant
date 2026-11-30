@@ -81,11 +81,13 @@ class AuthController extends Controller
         Auth::login($akun);
         $request->session()->regenerate();
 
-        $tujuan = $request->session()->pull('url.intended') === route('checkout.index')
-            ? 'checkout.index'
-            : 'produk.index';
+        $tujuan = $request->session()->pull('url.intended');
+        $urlCheckout = is_string($tujuan) ? explode('?', $tujuan, 2)[0] : '';
+        $polaLangsung = str_replace('__produk__', '[0-9]+', preg_quote(route('checkout.langsung', ['produk' => '__produk__']), '~'));
+        $lanjutCheckout = $urlCheckout === route('checkout.index') || preg_match('~^'.$polaLangsung.'$~D', $urlCheckout) === 1;
 
-        return redirect()->route($tujuan)->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
+        return redirect()->to($lanjutCheckout ? $tujuan : route('produk.index'))
+            ->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
     }
 
     public function logout(Request $request)

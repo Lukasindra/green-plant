@@ -45,6 +45,10 @@
             ['Tentang Kami', route('tentang'), request()->routeIs('tentang')],
             ['Kontak', route('kontak'), request()->routeIs('kontak')],
         ];
+        $akun = auth()->user();
+        if ($akun?->isCustomer()) {
+            $menu[] = ['Favorit', route('favorit.index'), request()->routeIs('favorit.*')];
+        }
     @endphp
 
     <header class="border-b border-gray-200 bg-white">
