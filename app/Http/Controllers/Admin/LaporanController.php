@@ -8,10 +8,53 @@ use App\Models\PesananProduk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LaporanController extends Controller
 {
     public function index(Request $request): View
+    {
+        return view('admin.laporan.index', $this->hitungLaporan($request));
+    }
+
+    public function ekspor(Request $request): StreamedResponse
+    {
+        $data = $this->hitungLaporan($request);
+        $namaFile = "laporan-green-plant-{$data['awal']}-sd-{$data['akhir']}.csv";
+
+        return response()->streamDownload(function () use ($data): void {
+            $out = fopen('php://output', 'w');
+            // UTF-8 BOM agar Excel membaca karakter dengan benar
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Tanggal', 'Pesanan Produk', 'Nilai Produk (Rp)', 'Pesanan Jasa', 'Nilai Jasa (Rp)', 'Total Nilai (Rp)']);
+
+            foreach ($data['baris'] as $item) {
+                fputcsv($out, [
+                    $item->tanggal,
+                    $item->jumlah_produk,
+                    $item->nilai_produk,
+                    $item->jumlah_jasa,
+                    $item->nilai_jasa,
+                    $item->total_nilai,
+                ]);
+            }
+
+            fputcsv($out, [
+                'TOTAL',
+                $data['total']->jumlah_produk,
+                $data['total']->nilai_produk,
+                $data['total']->jumlah_jasa,
+                $data['total']->nilai_jasa,
+                $data['total']->total_nilai,
+            ]);
+
+            fclose($out);
+        }, $namaFile, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    private function hitungLaporan(Request $request): array
     {
         $awal = $this->tanggalValid($request->input('awal')) ?? now()->startOfMonth()->toDateString();
         $akhir = $this->tanggalValid($request->input('akhir')) ?? now()->toDateString();
@@ -77,12 +120,12 @@ class LaporanController extends Controller
             'total_nilai' => $baris->sum('total_nilai'),
         ];
 
-        return view('admin.laporan.index', [
+        return [
             'baris' => $baris,
             'total' => $total,
             'awal' => $awal,
             'akhir' => $akhir,
-        ]);
+        ];
     }
 
     private function tanggalValid(?string $tanggal): ?string

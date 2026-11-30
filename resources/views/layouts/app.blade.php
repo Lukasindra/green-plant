@@ -79,7 +79,7 @@
                         @if (auth()->user()->isKurir())
                             <a href="{{ route('kurir.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Tugas Antar</a>
                         @endif
-                        <span class="hidden max-w-32 truncate text-gray-700 md:inline">{{ auth()->user()->nama }}</span>
+                        <a href="{{ route('profil.index') }}" class="hidden max-w-32 truncate text-gray-700 hover:text-brand-700 md:inline" title="Profil Saya">{{ auth()->user()->nama }}</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="text-xs font-medium text-brand-700 hover:underline">Keluar</button>
@@ -124,6 +124,7 @@
 
             <div class="mt-2 border-t border-gray-100 pt-3">
                 @auth
+                    <a href="{{ route('profil.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Profil Saya</a>
                     @if (auth()->user()->isCustomer())
                         <a href="{{ route('favorit.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Favorit Saya</a>
                         <a href="{{ route('pesanan.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Pesanan Saya</a>

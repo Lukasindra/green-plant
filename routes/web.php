@@ -20,6 +20,7 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananJasaController;
 use App\Http\Controllers\ProdukController;
+use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\JasaController;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +78,7 @@ Route::post('/admin/pengiriman/{pesanan}/aksi', [AdminPengirimanController::clas
 
 // Laporan (admin): rekap penjualan produk & jasa per periode
 Route::get('/admin/laporan', [AdminLaporanController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.laporan.index');
+Route::get('/admin/laporan/ekspor', [AdminLaporanController::class, 'ekspor'])->middleware(['auth', 'role:admin'])->name('admin.laporan.ekspor');
 
 // Pengguna (admin): kelola akun admin/kurir/customer
 Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.index');
@@ -114,6 +116,11 @@ Route::middleware('guest')->group(function () {
 // Hanya untuk yang sudah login
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
+    Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
+    Route::put('/profil/password', [ProfilController::class, 'updatePassword'])
+        ->name('profil.password')->middleware('throttle:10,1');
 
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');

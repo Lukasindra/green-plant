@@ -43,6 +43,7 @@
                     class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
             </div>
             <x-button>Terapkan</x-button>
+            <x-button varian="outline" href="{{ route('admin.laporan.ekspor', ['awal' => $awal, 'akhir' => $akhir]) }}">Unduh CSV</x-button>
         </form>
 
         {{-- Ringkasan --}}
