@@ -13,61 +13,33 @@ class LaporanController extends Controller
 {
     public function index(Request $request): View
     {
-        $awal = $this->tanggalValid($request->input('awal')) ?? now()->startOfMonth()->toDateString();
-        $akhir = $this->tanggalValid($request->input('akhir')) ?? now()->toDateString();
+        $mode = $request->query('mode') === 'masuk' ? 'masuk' : 'pembayaran';
+        $awal = $this->tanggalValid($request->input('awal')) ?? now('Asia/Jakarta')->startOfMonth()->toDateString();
+        $akhir = $this->tanggalValid($request->input('akhir')) ?? now('Asia/Jakarta')->toDateString();
 
         if ($akhir < $awal) {
             [$awal, $akhir] = [$akhir, $awal];
         }
 
-        $punyaStatusProduk = Schema::hasColumn('pesanan_produk', 'status_pembayaran');
-        $punyaStatusJasa = Schema::hasColumn('pesanan_jasa', 'status_pembayaran');
+        $produk = $this->rekap(PesananProduk::class, $mode, $awal, $akhir);
+        $jasa = $this->rekap(PesananJasa::class, $mode, $awal, $akhir);
 
-        $basisProduk = PesananProduk::query()
-            ->whereBetween('tanggal_pesan', [$awal, $akhir])
-            ->when($punyaStatusProduk, fn ($q) => $q->where('status_pembayaran', 'paid'));
-        $basisJasa = PesananJasa::query()
-            ->whereBetween('tanggal_pesan', [$awal, $akhir])
-            ->when($punyaStatusJasa, fn ($q) => $q->where('status_pembayaran', 'paid'));
+        $baris = $produk->keys()->merge($jasa->keys())->unique()->sort()->values()
+            ->map(function (string $tanggal) use ($produk, $jasa): object {
+                $barisProduk = $produk->get($tanggal);
+                $barisJasa = $jasa->get($tanggal);
+                $nilaiProduk = (int) ($barisProduk->nilai ?? 0);
+                $nilaiJasa = (int) ($barisJasa->nilai ?? 0);
 
-        $rekap = $basisProduk->clone()
-            ->selectRaw('tanggal_pesan as tanggal, count(*) as jumlah, coalesce(sum(total_bayar),0) as nilai')
-            ->groupBy('tanggal_pesan')
-            ->pluck('jumlah', 'tanggal');
-
-        $nilaiProduk = $basisProduk->clone()
-            ->selectRaw('tanggal_pesan as tanggal, coalesce(sum(total_bayar),0) as nilai')
-            ->groupBy('tanggal_pesan')
-            ->pluck('nilai', 'tanggal');
-
-        $jumlahJasa = $basisJasa->clone()
-            ->selectRaw('tanggal_pesan as tanggal, count(*) as jumlah')
-            ->groupBy('tanggal_pesan')
-            ->pluck('jumlah', 'tanggal');
-
-        $nilaiJasa = $basisJasa->clone()
-            ->selectRaw('tanggal_pesan as tanggal, coalesce(sum(total_bayar),0) as nilai')
-            ->groupBy('tanggal_pesan')
-            ->pluck('nilai', 'tanggal');
-
-        $baris = collect(array_unique(array_merge(
-            $rekap->keys()->all(),
-            $jumlahJasa->keys()->all()
-        )))->sort()->values()->map(function ($tanggal) use ($rekap, $nilaiProduk, $jumlahJasa, $nilaiJasa) {
-            $jumlahProduk = (int) $rekap->get($tanggal, 0);
-            $hargaProduk = (int) $nilaiProduk->get($tanggal, 0);
-            $jumlahJasaHari = (int) $jumlahJasa->get($tanggal, 0);
-            $hargaJasa = (int) $nilaiJasa->get($tanggal, 0);
-
-            return (object) [
-                'tanggal' => $tanggal,
-                'jumlah_produk' => $jumlahProduk,
-                'nilai_produk' => $hargaProduk,
-                'jumlah_jasa' => $jumlahJasaHari,
-                'nilai_jasa' => $hargaJasa,
-                'total_nilai' => $hargaProduk + $hargaJasa,
-            ];
-        });
+                return (object) [
+                    'tanggal' => $tanggal,
+                    'jumlah_produk' => (int) ($barisProduk->jumlah ?? 0),
+                    'nilai_produk' => $nilaiProduk,
+                    'jumlah_jasa' => (int) ($barisJasa->jumlah ?? 0),
+                    'nilai_jasa' => $nilaiJasa,
+                    'total_nilai' => $nilaiProduk + $nilaiJasa,
+                ];
+            });
 
         $total = (object) [
             'jumlah_produk' => $baris->sum('jumlah_produk'),
@@ -82,17 +54,42 @@ class LaporanController extends Controller
             'total' => $total,
             'awal' => $awal,
             'akhir' => $akhir,
+            'mode' => $mode,
         ]);
     }
 
-    private function tanggalValid(?string $tanggal): ?string
+    private function rekap(string $model, string $mode, string $awal, string $akhir): \Illuminate\Support\Collection
     {
+        $query = $model::query();
+        $tabel = $query->getModel()->getTable();
+        $tanggal = 'tanggal_pesan';
+
+        if ($mode === 'pembayaran') {
+            if (Schema::hasColumn($tabel, 'status_pembayaran')) {
+                $query->where('status_pembayaran', 'paid');
+            }
+            if (Schema::hasColumn($tabel, 'tanggal_bayar')) {
+                $tanggal = 'COALESCE(tanggal_bayar, tanggal_pesan)';
+            }
+        }
+
+        return $query->whereRaw("{$tanggal} BETWEEN ? AND ?", [$awal, $akhir])
+            ->selectRaw("{$tanggal} AS tanggal, COUNT(*) AS jumlah, SUM(total_bayar) AS nilai")
+            ->groupByRaw($tanggal)->toBase()->get()->keyBy('tanggal');
+    }
+
+    private function tanggalValid(mixed $tanggal): ?string
+    {
+        if (! is_string($tanggal)) {
+            return null;
+        }
+
         try {
             $d = \Carbon\Carbon::createFromFormat('Y-m-d', $tanggal);
         } catch (\Throwable) {
             return null;
         }
 
-        return $tanggal === $d->format('Y-m-d') ? $tanggal : null;
+        return $tanggal === $d?->format('Y-m-d') ? $tanggal : null;
     }
 }

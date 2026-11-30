@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -23,10 +25,8 @@ class MidtransService
         Config::$isSanitized  = config('midtrans.is_sanitized', true);
         Config::$is3ds        = config('midtrans.is_3ds', true);
 
-        // Dipakai saat menguji webhook lewat tunnel (mis. ngrok). Kosong = ikuti setelan dashboard.
-        if (filled(config('midtrans.notification_url'))) {
-            Config::$overrideNotifUrl = config('midtrans.notification_url');
-        }
+        Config::$curlOptions = [CURLOPT_HTTPHEADER => [], CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15];
+        Config::$overrideNotifUrl = config('midtrans.notification_url');
     }
 
     /**
@@ -39,7 +39,7 @@ class MidtransService
      *
      * @throws \RuntimeException bila kredensial belum diisi atau Midtrans menolak request
      */
-    public function snapToken(string $orderId, int $totalBayar, array $itemDetails, array $pelanggan): string
+    public function snapToken(string $orderId, int $totalBayar, array $itemDetails, array $pelanggan, ?string $batasPembayaran = null): string
     {
         // Lingkungan test tidak boleh memanggil jaringan: token palsu cukup untuk alur aplikasi.
         if (app()->runningUnitTests()) {
@@ -51,6 +51,13 @@ class MidtransService
         }
 
         $this->konfigurasi();
+
+        $batas = $batasPembayaran ? \Illuminate\Support\Carbon::parse($batasPembayaran) : null;
+        $mulai = now();
+        $durasi = $batas ? (int) floor($mulai->diffInMinutes($batas, false)) : (int) config('midtrans.kedaluwarsa_jam', 24) * 60;
+        if ($durasi < 5) {
+            throw new \RuntimeException('Waktu pembayaran tersisa kurang dari lima menit. Buat pesanan baru setelah pesanan ini ditutup.');
+        }
 
         $params = [
             'transaction_details' => [
@@ -64,8 +71,13 @@ class MidtransService
                 'phone'      => $pelanggan['no_hp'] ?? null,
             ],
             'expiry' => [
-                'unit'     => 'hours',
-                'duration' => (int) config('midtrans.kedaluwarsa_jam', 24),
+                'start_time' => $mulai->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s O'),
+                'unit' => 'minutes',
+                'duration' => $durasi,
+            ],
+            'page_expiry' => [
+                'unit' => 'minutes',
+                'duration' => $durasi,
             ],
         ];
 
@@ -164,6 +176,55 @@ class MidtransService
             }
 
             throw new \RuntimeException('Gagal memeriksa status transaksi ke Midtrans: ' . $e->getMessage(), 0, $e);
+        }
+    }
+
+    public function batalkanSesiSnap(string $token): bool
+    {
+        $serverKey = config('midtrans.server_key');
+        if (blank($serverKey)) {
+            return false;
+        }
+
+        $baseUrl = config('midtrans.is_production') ? Config::SNAP_PRODUCTION_BASE_URL : Config::SNAP_SANDBOX_BASE_URL;
+
+        try {
+            $respons = Http::withBasicAuth($serverKey, '')
+                ->asJson()
+                ->acceptJson()
+                ->connectTimeout(5)
+                ->timeout(15)
+                ->post($baseUrl.'/transactions/'.rawurlencode($token).'/cancel');
+        } catch (ConnectionException) {
+            return false;
+        }
+
+        if ($respons->successful() && filled($respons->json('canceled_at'))) {
+            return true;
+        }
+
+        $pesan = (array) $respons->json('error_messages', []);
+
+        return $respons->clientError()
+            && (in_array('token already canceled', $pesan, true) || in_array('token not found', $pesan, true));
+    }
+
+    public function batalkan(string $orderId): void
+    {
+        if (app()->runningUnitTests() || ! config('midtrans.server_key')) {
+            throw new \RuntimeException('Pembatalan Midtrans belum dapat dikonfirmasi.');
+        }
+
+        $this->konfigurasi();
+
+        try {
+            $hasil = (string) Transaction::cancel($orderId);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException('Pembatalan Midtrans belum dapat dikonfirmasi.', 0, $e);
+        }
+
+        if ($hasil !== '200') {
+            throw new \RuntimeException('Pembatalan Midtrans belum dapat dikonfirmasi.');
         }
     }
 

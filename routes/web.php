@@ -23,6 +23,8 @@ use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananJasaController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\SitemapController;
+use App\Support\SeoPublik;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', BerandaController::class)->name('beranda');
@@ -32,6 +34,14 @@ Route::get('/produk/{produk}', [ProdukController::class, 'show'])->name('produk.
 Route::get('/jasa', [JasaController::class, 'index'])->name('jasa.index');
 Route::get('/jasa/{jasa}', [JasaController::class, 'show'])->name('jasa.show');
 Route::view('/tentang', 'tentang.index')->name('tentang');
+Route::view('/kontak', 'informasi.kontak')->name('kontak');
+Route::view('/privasi', 'informasi.privasi')->name('privasi');
+Route::view('/syarat', 'informasi.syarat')->name('syarat');
+Route::view('/faq', 'informasi.faq')->name('faq');
+Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
+Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow:\nSitemap: ".SeoPublik::url('sitemap')."\n", 200, [
+    'Content-Type' => 'text/plain; charset=UTF-8',
+]))->name('robots');
 
 // Webhook Midtrans (tanpa login, CSRF dikecualikan di bootstrap/app.php).
 Route::post('/midtrans/notifikasi', MidtransNotificationController::class)
@@ -135,6 +145,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
 
     Route::post('/jasa/{jasa}', [JasaController::class, 'pesan'])->name('jasa.pesan')->middleware('throttle:10,1');
+    Route::get('/jasa/{jasa}/jadwal', [JasaController::class, 'jadwal'])->name('jasa.jadwal')->middleware('throttle:60,1');
 
     // Midtrans Snap: popup pembayaran, callback sukses, dan bayar ulang.
     // {tipe} = produk|jasa. {pesanan} = id record pesanan.

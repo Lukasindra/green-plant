@@ -32,7 +32,7 @@ class DashboardController extends Controller
 
     public function __invoke(Request $request): View
     {
-        $hariIni = CarbonImmutable::today();
+        $hariIni = CarbonImmutable::today('Asia/Jakarta');
 
         // Rentang grafik dipilih lewat ?periode=7|30|90|365 (default 30 hari).
         $periode = $request->integer('periode', 30);
@@ -77,7 +77,7 @@ class DashboardController extends Controller
         };
 
         $nilaiGrafik = $pesananGrafik
-            ->groupBy(fn ($pesanan): string => $kunciGrafik($pesanan->tanggal_pesan))
+            ->groupBy(fn ($pesanan): string => $kunciGrafik(CarbonImmutable::parse($pesanan->tanggal_rekap)))
             ->map(fn (Collection $pesanan): int => (int) $pesanan->sum('total_bayar'));
 
         $salesChart = match ($periode) {
@@ -198,14 +198,18 @@ class DashboardController extends Controller
      */
     private function pesananBerbayar(string $model, CarbonImmutable $dari, CarbonImmutable $sampai): Collection
     {
-        $query = $model::query()
-            ->whereBetween('tanggal_pesan', [$dari->toDateString(), $sampai->toDateString()]);
+        $query = $model::query();
+        $tabel = $query->getModel()->getTable();
+        $tanggal = Schema::hasColumn($tabel, 'tanggal_bayar')
+            ? 'COALESCE(tanggal_bayar, tanggal_pesan)'
+            : 'tanggal_pesan';
 
-        if (Schema::hasColumn((new $model)->getTable(), 'status_pembayaran')) {
+        if (Schema::hasColumn($tabel, 'status_pembayaran')) {
             $query->where('status_pembayaran', 'paid');
         }
 
-        return $query->get(['tanggal_pesan', 'total_bayar']);
+        return $query->whereRaw("{$tanggal} BETWEEN ? AND ?", [$dari->toDateString(), $sampai->toDateString()])
+            ->selectRaw("{$tanggal} AS tanggal_rekap, total_bayar")->get();
     }
 
     /**

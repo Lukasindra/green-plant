@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Akun;
 use App\Models\Customer;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,7 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
+    public function register(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'nama'     => ['required', 'string', 'max:100'],
@@ -80,7 +81,11 @@ class AuthController extends Controller
         Auth::login($akun);
         $request->session()->regenerate();
 
-        return redirect()->route('produk.index')->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
+        $tujuan = $request->session()->pull('url.intended') === route('checkout.index')
+            ? 'checkout.index'
+            : 'produk.index';
+
+        return redirect()->route($tujuan)->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
     }
 
     public function logout(Request $request)

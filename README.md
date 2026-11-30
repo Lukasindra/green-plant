@@ -39,9 +39,7 @@ Buka `http://localhost:8000`.
 | Kurir | `kurir@greenplant.test` | `password` |
 | Customer | `customer@greenplant.test` | `password` |
 
-Ganti `SEED_PASSWORD` dan email demo di `.env` sebelum deploy. Seeder aman
-dijalankan berulang (`updateOrCreate`) dan mengisi kategori, contoh produk/jasa,
-serta ongkir awal.
+Seeder mengisi data demo dan hanya digunakan di lingkungan pengembangan atau pengujian. Di produksi, jalankan migrasi tanpa `--seed`. Siapkan akun dan katalog produksi secara terpisah.
 
 ## Midtrans
 
@@ -81,7 +79,16 @@ Di server, tambahkan cron:
 Yang dijadwalkan:
 
 - `pesanan:sinkronkan-pembayaran` — rekonsiliasi status Midtrans tiap 10 menit.
-- `pesanan:batalkan-kedaluwarsa` — membatalkan pesanan belum dibayar setiap 01:00.
+- `pesanan:batalkan-kedaluwarsa` - memeriksa pesanan kedaluwarsa tiap 10 menit. Pesanan baru memakai batas waktu per transaksi. Pesanan lama tanpa batas waktu tetap mengikuti opsi `--hari`.
+
+### Pemeriksaan staging
+
+1. Gunakan database PostgreSQL terpisah dan jalankan `php artisan migrate`.
+2. Gunakan Midtrans Sandbox. Uji checkout, pembayaran pending, bayar ulang setelah transaksi gagal, dan pembatalan. Pastikan satu pesanan tetap memakai satu invoice dan setiap percobaan tercatat di **Detail Pesanan → Riwayat transaksi Midtrans**.
+3. Uji email transaksi dengan kotak surat pengujian. Jalankan scheduler dan periksa `php artisan schedule:list` serta log Laravel untuk kegagalan rekonsiliasi.
+4. Jika ada pembayaran terlambat atau stok habis, periksa transaksi di dashboard Midtrans. Proses refund sesuai metode bayar, lalu gunakan **Periksa status Midtrans** untuk sinkronisasi jika webhook belum diterima.
+
+Jadwal jasa memakai WIB. `TOKO_DURASI_JASA_MENIT` menentukan durasi satu pesanan untuk pemeriksaan bentrok pada jasa yang sama.
 
 ## Fitur Utama
 

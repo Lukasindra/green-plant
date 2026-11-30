@@ -6,6 +6,7 @@ use App\Exceptions\StokTidakCukup;
 use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Models\ReservasiStok;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -44,6 +45,7 @@ class ReservasiStokService
         }
 
         $sekarang = now();
+        usort($baris, fn (array $kiri, array $kanan): int => $kiri['produk']->id <=> $kanan['produk']->id);
 
         // Kunci semua produk lebih dulu, baru hitung, supaya dua checkout
         // bersamaan tidak sama-sama melihat stok yang sama.
@@ -69,10 +71,36 @@ class ReservasiStokService
                 'pesanan_produk_id' => $pesanan->getKey(),
                 'produk_id' => $b['produk']->id,
                 'qty' => (int) $b['qty'],
-                'kedaluwarsa_pada' => $sekarang->copy()->addHours(self::BERLAKU_JAM),
+                'kedaluwarsa_pada' => $pesanan->pembayaran_kedaluwarsa_pada ?? $sekarang->copy()->addHours(self::BERLAKU_JAM),
                 'created_at' => $sekarang,
             ]);
         }
+    }
+
+    public function pastikanUntukBayarUlang(PesananProduk $pesanan): void
+    {
+        if (! $this->tersedia()) {
+            return;
+        }
+
+        DB::transaction(function () use ($pesanan): void {
+            $baris = [];
+            foreach ($pesanan->detail()->with('produk')->get()->groupBy('produk_id') as $detail) {
+                $produk = $detail->first()->produk;
+                if (! $produk) {
+                    throw new StokTidakCukup('Salah satu produk sudah tidak tersedia. Buat pesanan baru.');
+                }
+
+                $baris[] = ['produk' => $produk, 'qty' => (int) $detail->sum('qty')];
+            }
+
+            if ($baris === []) {
+                throw new StokTidakCukup('Detail produk pesanan tidak tersedia.');
+            }
+
+            $this->lepas($pesanan);
+            $this->pesan($pesanan, $baris);
+        });
     }
 
     /** Reservasi selesai: stok fisik sudah dipotong, hapus penahannya. */

@@ -146,6 +146,41 @@ class RiwayatPesananTest extends TestCase
         Mail::assertSent(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'lunas');
     }
 
+    public function test_admin_must_confirm_replenished_stock_before_shipping_a_paid_order(): void
+    {
+        [, $akun] = $this->buatCustomer('Umar');
+        $produk = $this->buatProduk('Sansevieria', 50000, 5);
+
+        $this->withSession(['cart' => [$produk => 2]])
+            ->actingAs($akun)
+            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 4'])
+            ->assertRedirect();
+
+        $pesanan = PesananProduk::query()->firstOrFail();
+        $pesanan->forceFill(['status_pembayaran' => 'paid', 'status_pesanan' => 'perlu_tindakan'])->save();
+        DB::table('produk')->where('id', $produk)->update(['stok' => 1]);
+        $akun->role = 'admin';
+        $akun->save();
+
+        $rute = route('admin.pesanan.produk.aksi', $pesanan);
+        $this->actingAs($akun)->post($rute, ['aksi' => 'dikirim'])->assertSessionHas('error');
+        $this->post($rute, ['aksi' => 'konfirmasi_stok'])->assertSessionHas('error');
+        $this->assertDatabaseHas('produk', ['id' => $produk, 'stok' => 1]);
+        $this->assertDatabaseHas('pesanan_produk', ['id' => $pesanan->id, 'status_pesanan' => 'perlu_tindakan']);
+
+        DB::table('produk')->where('id', $produk)->update(['stok' => 4]);
+        $this->post($rute, ['aksi' => 'konfirmasi_stok'])->assertSessionHas('status');
+        $this->post($rute, ['aksi' => 'konfirmasi_stok'])->assertSessionHas('error');
+
+        $this->assertDatabaseHas('produk', ['id' => $produk, 'stok' => 2]);
+        $this->assertDatabaseHas('pesanan_produk', ['id' => $pesanan->id, 'status_pesanan' => 'dibayar']);
+        $this->assertDatabaseHas('riwayat_pesanan', [
+            'pesanan_id' => $pesanan->id,
+            'status' => 'dibayar',
+            'aktor_id' => $akun->id,
+        ]);
+    }
+
     public function test_customer_cancellation_adds_a_cancelled_history_entry(): void
     {
         [$customer, $akun] = $this->buatCustomer('Umar');
@@ -157,6 +192,11 @@ class RiwayatPesananTest extends TestCase
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
+
+        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'belum_ada']);
+            $mock->shouldReceive('batalkanSesiSnap')->once()->andReturnTrue();
+        });
 
         $this->actingAs($akun)
             ->post(route('pesanan.batalkan', $pesanan))

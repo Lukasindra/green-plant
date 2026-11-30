@@ -3,9 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananProduk;
-use App\Services\ReservasiStokService;
-use App\Support\CatatanPesanan;
-use App\Support\PemberitahuanPesanan;
+use App\Services\PembayaranService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -55,14 +53,10 @@ class PesananController extends Controller
     {
         Gate::authorize('batalkan', $pesanan);
 
-        $pesanan->status_pesanan = 'dibatalkan';
-        $pesanan->save();
-
-        // Lepaskan stok yang ditahan saat checkout agar bisa dibeli pelanggan lain.
-        app(ReservasiStokService::class)->lepas($pesanan);
-
-        CatatanPesanan::catat($pesanan, 'dibatalkan', 'Dibatalkan oleh pelanggan.');
-        PemberitahuanPesanan::kirim($pesanan, 'dibatalkan', 'produk');
+        if (! app(PembayaranService::class)->batalkanPesanan($pesanan, 'produk', 'Dibatalkan oleh pelanggan.', true)) {
+            return redirect()->route('pesanan.show', $pesanan)
+                ->with('error', 'Pesanan belum dapat dibatalkan. Periksa status pembayaran terbaru.');
+        }
 
         return redirect()
             ->route('pesanan.show', $pesanan)

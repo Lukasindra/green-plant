@@ -4,5 +4,5 @@ namespace App\Exceptions;
 
 use RuntimeException;
 
-/** Stok produk tidak mencukupi saat checkout (termasuk stok yang sedang direservasi). */
+/** Stok produk tidak mencukupi setelah memperhitungkan reservasi. */
 class StokTidakCukup extends RuntimeException {}

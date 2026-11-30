@@ -22,6 +22,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new \RuntimeException('Seeder ini hanya untuk data demo. Jalankan migrasi tanpa --seed di produksi.');
+        }
+
         $password = Hash::make((string) env('SEED_PASSWORD', 'password'));
 
         $admin = Akun::updateOrCreate(

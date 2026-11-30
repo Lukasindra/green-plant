@@ -12,11 +12,13 @@ use App\Services\ReservasiStokService;
 use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\Toko;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
@@ -51,10 +53,15 @@ class CheckoutController extends Controller
         return $customer;
     }
 
-    public function index()
+    public function index(): View|RedirectResponse
     {
         $customer = $this->customerAtauTolak();
         [$baris, $subtotal] = $this->hitungKeranjang();
+
+        if (count($baris) !== count(session('cart', []))
+            || collect($baris)->contains(fn (array $item): bool => $item['produk']->stok < $item['qty'])) {
+            return redirect()->route('keranjang.index');
+        }
 
         if (empty($baris)) {
             return redirect()->route('keranjang.index')->with('error', 'Keranjang Anda masih kosong.');
@@ -106,13 +113,14 @@ class CheckoutController extends Controller
                 $pesanan = new PesananProduk([
                     'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
                     'customer_id'       => $customer->id,
-                    'tanggal_pesan'     => now()->toDateString(),
+                    'tanggal_pesan'     => now('Asia/Jakarta')->toDateString(),
                     'alamat_pengiriman' => $data['alamat_pengiriman'],
                 ]);
                 $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
                 $pesanan->ongkir         = $ongkir;
                 $pesanan->total_bayar    = $subtotal + $ongkir;
                 $pesanan->status_pembayaran = PesananProduk::STATUS_UNPAID;
+                $pesanan->aturBatasPembayaran();
 
                 if ($punyaStatusPesanan) {
                     $pesanan->status_pesanan = 'menunggu_pembayaran';
@@ -165,7 +173,8 @@ class CheckoutController extends Controller
                     'nama'  => Auth::user()->nama,
                     'email' => Auth::user()->email,
                     'no_hp' => Auth::user()->no_hp,
-                ]
+                ],
+                $pesanan->pembayaran_kedaluwarsa_pada
             );
 
             // Simpan token + order_id Midtrans (dipakai untuk cek status/webhook).

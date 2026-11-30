@@ -6,18 +6,23 @@ use App\Models\Kategori;
 use App\Models\Produk;
 use App\Support\PencarianKatalog;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ProdukController extends Controller
 {
     use PencarianKatalog;
 
-    public function index(Request $request)
+    private const FILTER = ['min_harga', 'maks', 'stok', 'urut'];
+
+    public function index(Request $request): View
     {
         // Semua input dari URL divalidasi dulu
         $data = $request->validate([
             'q'        => ['nullable', 'string', 'max:100'],
             'kategori' => ['nullable', 'integer'],
             'maks'     => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'min_harga' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'stok' => ['nullable', 'in:tersedia,habis'],
             'urut'     => ['nullable', 'in:terbaru,termurah,termahal'],
         ]);
 
@@ -31,8 +36,12 @@ class ProdukController extends Controller
         $hargaMaksimum  = min(100000000, max(1000000, (int) (ceil($hargaTertinggi / 100000) * 100000)));
         $maks           = $data['maks'] ?? $hargaMaksimum;
         $batasHarga     = max($hargaMaksimum, (int) $maks);
+        $minHarga = (int) ($data['min_harga'] ?? 0);
+        $stok = $data['stok'] ?? null;
 
-        $query = Produk::with('kategori')->where('harga', '<=', $maks);
+        $query = Produk::with('kategori')
+            ->whereBetween('harga', [$minHarga, $maks])
+            ->when($stok, fn ($query) => $query->where('stok', $stok === 'habis' ? '=' : '>', 0));
 
         $this->terapkanPencarian($query, $q);
 
@@ -54,13 +63,17 @@ class ProdukController extends Controller
             'batasHarga'    => $batasHarga,
             'urut'          => $urut,
             'q'             => $q,
+            'minHarga'      => $minHarga,
+            'stok'          => $stok,
+            'parameterKatalog' => $this->parameterKatalog($request, self::FILTER),
         ]);
     }
 
-    public function show(Produk $produk)
+    public function show(Request $request, Produk $produk): View
     {
         return view('produk.show', [
             'produk'  => $produk->load('kategori'),
+            'parameterKatalog' => $this->parameterKatalog($request, self::FILTER),
             'terkait' => Produk::with('kategori')
                 ->where('kategori_id', $produk->kategori_id)
                 ->whereKeyNot($produk->id)

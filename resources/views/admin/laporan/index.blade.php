@@ -9,7 +9,7 @@
 
     <div class="space-y-6">
         @php
-            $hariIniLap = \Carbon\CarbonImmutable::today();
+            $hariIniLap = \Carbon\CarbonImmutable::today('Asia/Jakarta');
             $presetLaporan = [
                 '7 hari terakhir' => [$hariIniLap->subDays(6)->toDateString(), $hariIniLap->toDateString()],
                 '30 hari terakhir' => [$hariIniLap->subDays(29)->toDateString(), $hariIniLap->toDateString()],
@@ -21,7 +21,7 @@
         <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Preset periode cepat">
             <span class="text-xs font-medium text-gray-500">Preset:</span>
             @foreach ($presetLaporan as $labelPreset => [$awalPreset, $akhirPreset])
-                <a href="{{ route('admin.laporan.index', ['awal' => $awalPreset, 'akhir' => $akhirPreset]) }}"
+                <a href="{{ route('admin.laporan.index', ['awal' => $awalPreset, 'akhir' => $akhirPreset, 'mode' => $mode]) }}"
                     @if ($awal === $awalPreset && $akhir === $akhirPreset) aria-current="page" @endif
                     class="rounded-full px-3 py-1.5 text-xs font-medium {{ $awal === $awalPreset && $akhir === $akhirPreset ? 'bg-brand-700 text-white' : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-50' }}">
                     {{ $labelPreset }}
@@ -42,8 +42,23 @@
                 <input type="date" id="akhir" name="akhir" value="{{ $akhir }}"
                     class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
             </div>
+            <div>
+                <label for="mode" class="mb-1 block text-sm font-medium text-gray-700">Jenis laporan</label>
+                <select id="mode" name="mode" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+                    <option value="pembayaran" @selected($mode === 'pembayaran')>Pembayaran diterima</option>
+                    <option value="masuk" @selected($mode === 'masuk')>Pesanan masuk</option>
+                </select>
+            </div>
             <x-button>Terapkan</x-button>
         </form>
+
+        <p class="text-sm text-gray-600">
+            @if ($mode === 'pembayaran')
+                Rekap pesanan yang berstatus lunas berdasarkan tanggal bayar. Data lama tanpa tanggal bayar memakai tanggal pesan. Nilai ditampilkan sebelum pengurangan refund sebagian.
+            @else
+                Rekap semua pesanan berdasarkan tanggal pesan. Nilai mengikuti total pesanan, termasuk pesanan yang belum dibayar atau dibatalkan.
+            @endif
+        </p>
 
         {{-- Ringkasan --}}
         <section aria-label="Ringkasan laporan" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -39,7 +39,8 @@ class CustomerKeranjangTest extends TestCase
 
         $this->withSession(['cart' => [$id => 1]])
             ->post(route('keranjang.ubah'), ['produk_id' => $id, 'aksi' => 'atur', 'qty' => 3])
-            ->assertSessionHas('cart', [$id => 3]);
+            ->assertSessionHas('cart', [$id => 3])
+            ->assertSessionHas('status', 'Jumlah Monstera disimpan menjadi 3.');
     }
 
     public function test_atur_menolak_qty_melebihi_stok(): void
@@ -63,7 +64,41 @@ class CustomerKeranjangTest extends TestCase
         ]);
 
         $this->withSession(['cart' => [$id => 1]])
+            ->from(route('keranjang.index'))
             ->post(route('keranjang.ubah'), ['produk_id' => $id, 'aksi' => 'atur', 'qty' => 0])
+            ->assertRedirect(route('keranjang.index'))
             ->assertSessionHasErrors('qty');
+
+        $this->withCookie(config('session.cookie'), session()->getId())
+            ->get(route('keranjang.index'))
+            ->assertOk()
+            ->assertSee('form="ubah-qty-'.$id.'"', false)
+            ->assertSee('aria-describedby="galat-qty-'.$id.'"', false)
+            ->assertSee('Jumlah produk minimal 1.')
+            ->assertDontSee('onchange="this.submit()"', false);
+    }
+
+    public function test_atur_mewajibkan_jumlah_tanpa_mengubah_keranjang(): void
+    {
+        $id = DB::table('produk')->insertGetId(['nama' => 'Monstera', 'harga' => 100000, 'stok' => 2]);
+
+        $this->withSession(['cart' => [$id => 1]])
+            ->post(route('keranjang.ubah'), ['produk_id' => $id, 'aksi' => 'atur'])
+            ->assertSessionHasErrors(['qty' => 'Masukkan jumlah produk.'])
+            ->assertSessionHas('cart', [$id => 1]);
+    }
+
+    public function test_keranjang_menjelaskan_perubahan_stok_dan_total(): void
+    {
+        $monstera = DB::table('produk')->insertGetId(['nama' => 'Monstera', 'harga' => 100000, 'stok' => 2]);
+        $palem = DB::table('produk')->insertGetId(['nama' => 'Palem', 'harga' => 75000, 'stok' => 0]);
+
+        $this->withSession(['cart' => [$monstera => 3, $palem => 1]])
+            ->get(route('keranjang.index'))
+            ->assertOk()
+            ->assertSee('Jumlah Monstera berubah dari 3 menjadi 2 sesuai stok.')
+            ->assertSee('Palem dihapus dari keranjang karena stok habis.')
+            ->assertSee('Total terbaru Rp 200.000')
+            ->assertSessionHas('cart', [$monstera => 2]);
     }
 }

@@ -3,13 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Produk;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class KeranjangController extends Controller
 {
     // Keranjang disimpan di session: [produk_id => jumlah]
 
-    public function index()
+    public function index(): View
     {
         $cart   = session('cart', []);
         $produk = Produk::with('kategori')->whereIn('id', array_keys($cart))->get()->keyBy('id');
@@ -17,16 +19,25 @@ class KeranjangController extends Controller
         $baris  = [];
         $bersih = [];
         $total  = 0;
+        $perubahanStok = [];
 
         foreach ($cart as $id => $qty) {
             $p = $produk->get($id);
 
             // Produk sudah dihapus atau stoknya habis: buang dari keranjang
             if (! $p || $p->stok < 1) {
+                $perubahanStok[] = $p
+                    ? "{$p->nama} dihapus dari keranjang karena stok habis."
+                    : "Produk #{$id} dihapus dari keranjang karena sudah tidak tersedia.";
+
                 continue;
             }
 
-            $qty = min((int) $qty, $p->stok);          // jumlah tidak boleh melebihi stok
+            $jumlahAwal = (int) $qty;
+            $qty = min($jumlahAwal, $p->stok);
+            if ($qty < $jumlahAwal) {
+                $perubahanStok[] = "Jumlah {$p->nama} berubah dari {$jumlahAwal} menjadi {$qty} sesuai stok.";
+            }
             $bersih[$id] = $qty;
 
             $subtotal = $p->harga * $qty;              // harga selalu dihitung dari database
@@ -38,7 +49,7 @@ class KeranjangController extends Controller
             session(['cart' => $bersih]);
         }
 
-        return view('keranjang.index', compact('baris', 'total'));
+        return view('keranjang.index', compact('baris', 'total', 'perubahanStok'));
     }
 
     public function tambah(Request $request)
@@ -61,12 +72,17 @@ class KeranjangController extends Controller
         return back()->with('status', "{$produk->nama} ditambahkan ke keranjang.");
     }
 
-    public function ubah(Request $request)
+    public function ubah(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'produk_id' => ['required', 'integer', 'exists:produk,id'],
             'aksi'      => ['required', 'in:tambah,kurang,atur'],
-            'qty'       => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'qty'       => ['required_if:aksi,atur', 'nullable', 'integer', 'min:1', 'max:1000'],
+        ], [
+            'qty.required_if' => 'Masukkan jumlah produk.',
+            'qty.integer' => 'Jumlah produk harus berupa bilangan bulat.',
+            'qty.min' => 'Jumlah produk minimal 1.',
+            'qty.max' => 'Jumlah produk maksimal 1.000.',
         ]);
 
         $produk = Produk::findOrFail($data['produk_id']);
@@ -82,8 +98,7 @@ class KeranjangController extends Controller
             }
             $cart[$produk->id]++;
         } elseif ($data['aksi'] === 'atur') {
-            $qty = (int) $request->input('qty');
-            if ($qty < 1) return back();
+            $qty = (int) $data['qty'];
             if ($qty > $produk->stok) {
                 return back()->with('error', "Stok {$produk->nama} hanya {$produk->stok}.");
             }
@@ -93,6 +108,10 @@ class KeranjangController extends Controller
         }
 
         session(['cart' => $cart]);
+
+        if ($data['aksi'] === 'atur') {
+            return back()->with('status', "Jumlah {$produk->nama} disimpan menjadi {$qty}.");
+        }
 
         return back();
     }

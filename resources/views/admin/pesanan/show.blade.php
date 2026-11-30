@@ -50,7 +50,7 @@
                         <dt class="text-gray-500">Catatan</dt><dd class="whitespace-pre-line">{{ $pesanan->catatan }}</dd>
                     @endif
                     @if ($pesanan->jadwal_pengerjaan)
-                        <dt class="text-gray-500">Jadwal</dt><dd>{{ $pesanan->jadwal_pengerjaan->translatedFormat('d M Y H:i') }}</dd>
+                        <dt class="text-gray-500">Jadwal</dt><dd>{{ $pesanan->jadwal_pengerjaan->translatedFormat('d M Y H:i') }} WIB</dd>
                     @endif
                 @endif
             </dl>
@@ -88,7 +88,15 @@
             @unless ($dibatalkan)
                 <div class="flex flex-col gap-2 border-t border-gray-100 pt-4">
 
-                    @if ($tipe === 'produk' && $lunas && ! in_array($statusPesanan, ['dikirim', 'selesai'], true))
+                    @if ($tipe === 'produk' && $lunas && $statusPesanan === 'perlu_tindakan')
+                        <form method="POST" action="{{ $ruteAksi }}" class="space-y-2">
+                            @csrf
+                            <input type="hidden" name="dari" value="detail">
+                            <input type="hidden" name="aksi" value="konfirmasi_stok">
+                            <p class="text-sm text-amber-800">Stok belum mencukupi. Setelah stok ditambah, cek ulang agar pesanan bisa dikirim.</p>
+                            <x-button class="w-full">Cek Ulang Stok</x-button>
+                        </form>
+                    @elseif ($tipe === 'produk' && $lunas && ! in_array($statusPesanan, ['dikirim', 'selesai'], true))
                         <form method="POST" action="{{ $ruteAksi }}">
                             @csrf
                             <input type="hidden" name="dari" value="detail">
@@ -102,7 +110,7 @@
                             @csrf
                             <input type="hidden" name="dari" value="detail">
                             <input type="hidden" name="aksi" value="jadwalkan">
-                            <label for="jadwal" class="block text-xs font-medium text-gray-600">Jadwal pengerjaan</label>
+                            <label for="jadwal" class="block text-xs font-medium text-gray-600">Jadwal pengerjaan (WIB)</label>
                             <input id="jadwal" type="datetime-local" name="jadwal"
                                    value="{{ $pesanan->jadwal_pengerjaan?->format('Y-m-d\TH:i') }}"
                                    class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
@@ -110,12 +118,14 @@
                                 {{ $statusPesanan === 'dijadwalkan' ? 'Jadwalkan Ulang' : 'Jadwalkan Pengerjaan' }}
                             </x-button>
                         </form>
-                        <form method="POST" action="{{ $ruteAksi }}">
-                            @csrf
-                            <input type="hidden" name="dari" value="detail">
-                            <input type="hidden" name="aksi" value="mulai_kerja">
-                            <x-button class="w-full">Mulai Dikerjakan</x-button>
-                        </form>
+                        @if ($statusPesanan === 'dijadwalkan')
+                            <form method="POST" action="{{ $ruteAksi }}">
+                                @csrf
+                                <input type="hidden" name="dari" value="detail">
+                                <input type="hidden" name="aksi" value="mulai_kerja">
+                                <x-button class="w-full">Mulai Dikerjakan</x-button>
+                            </form>
+                        @endif
                     @endif
 
                     @if ($lunas && ! in_array($statusPesanan, ['selesai'], true) && ($tipe === 'jasa' || $statusPesanan === 'dikirim' || ! $punyaStatusPesanan))
@@ -127,7 +137,7 @@
                         </form>
                     @endif
 
-                    @if (! $lunas && ! in_array($statusPesanan, ['dikirim', 'selesai'], true))
+                    @if ($pesanan->masihBelumDibayar() && ! in_array($statusPesanan, ['dikirim', 'selesai'], true))
                         <form method="POST" action="{{ $ruteAksi }}" onsubmit="return confirm('Yakin ingin membatalkan pesanan ini?')">
                             @csrf
                             <input type="hidden" name="dari" value="detail">
@@ -139,6 +149,30 @@
             @else
                 <p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">Pesanan ini sudah dibatalkan.</p>
             @endunless
+
+            @if ($transaksi->isNotEmpty())
+                <div class="mt-4 border-t border-gray-200 pt-4">
+                    <h3 class="font-semibold">Riwayat transaksi Midtrans</h3>
+                    <ul class="mt-3 space-y-3 text-sm">
+                        @foreach ($transaksi as $upaya)
+                            <li class="rounded-md border border-gray-200 p-3">
+                                <p class="break-all font-medium">{{ $upaya->order_id }}</p>
+                                <p>{{ \App\Support\CatatanPesanan::label($upaya->status) }}</p>
+                                @if ($upaya->perlu_tinjau)
+                                    <p class="mt-1 text-amber-800">Pembayaran masuk setelah transaksi ditutup. Periksa pengembalian dana di dashboard Midtrans.</p>
+                                @endif
+                                <form method="POST" action="{{ $ruteAksi }}" class="mt-2">
+                                    @csrf
+                                    <input type="hidden" name="dari" value="detail">
+                                    <input type="hidden" name="aksi" value="cek_transaksi">
+                                    <input type="hidden" name="order_id" value="{{ $upaya->order_id }}">
+                                    <x-button varian="outline">Periksa status Midtrans</x-button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
         </section>
     </div>
 

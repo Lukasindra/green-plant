@@ -3,8 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananJasa;
-use App\Support\CatatanPesanan;
-use App\Support\PemberitahuanPesanan;
+use App\Services\PembayaranService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -53,11 +52,10 @@ class PesananJasaController extends Controller
     {
         Gate::authorize('batalkan', $pesanan);
 
-        $pesanan->status_pesanan = 'dibatalkan';
-        $pesanan->save();
-
-        CatatanPesanan::catat($pesanan, 'dibatalkan', 'Dibatalkan oleh pelanggan.');
-        PemberitahuanPesanan::kirim($pesanan, 'dibatalkan', 'jasa');
+        if (! app(PembayaranService::class)->batalkanPesanan($pesanan, 'jasa', 'Dibatalkan oleh pelanggan.', true)) {
+            return redirect()->route('pesanan-jasa.show', $pesanan)
+                ->with('error', 'Pesanan belum dapat dibatalkan. Periksa status pembayaran terbaru.');
+        }
 
         return redirect()
             ->route('pesanan-jasa.show', $pesanan)

@@ -11,36 +11,10 @@
     </div>
 </div>
 
-@if ($pesanan->status_pesanan !== 'dibatalkan')
-    @php
-        $progres = ['Dibuat', 'Lunas', 'Dikirim', 'Selesai'];
-        $capai = [
-            true,
-            $pesanan->status_pembayaran === 'paid',
-            in_array($pesanan->status_pesanan, ['dikirim', 'selesai'], true),
-            $pesanan->status_pesanan === 'selesai',
-        ];
-    @endphp
-    <section class="mb-6 rounded-xl border border-gray-200 bg-white p-5" aria-label="Progres pesanan">
-        <ol class="grid grid-cols-4 gap-2 text-center">
-            @foreach ($progres as $i => $label)
-                @php
-                    $tercapai = $capai[$i];
-                    $tengah = ! $tercapai && ($i === 0 || $capai[$i - 1]);
-                @endphp
-                <li class="flex flex-col items-center gap-1.5 text-xs">
-                    <span class="flex h-7 w-7 items-center justify-center rounded-full font-semibold
-                        {{ $tercapai ? 'bg-brand-700 text-white' : ($tengah ? 'border-2 border-amber-500 bg-amber-50 text-amber-600' : 'border-2 border-gray-200 text-gray-400') }}">
-                        {{ $tercapai ? '&#10003;' : $i + 1 }}
-                    </span>
-                    <span class="{{ $tercapai ? 'font-medium text-gray-800' : ($tengah ? 'font-medium text-amber-700' : 'text-gray-500') }}">{{ $label }}</span>
-                </li>
-            @endforeach
-        </ol>
-    </section>
-@endif
+<x-ringkasan-status-pesanan :pesanan="$pesanan" tipe="produk" />
+<x-progres-pesanan :pesanan="$pesanan" tipe="produk" />
 
-<div class="grid gap-6 lg:grid-cols-2">
+<div class="grid items-start gap-6 lg:grid-cols-2">
 
     {{-- Detail pesanan --}}
     <section class="rounded-xl border border-gray-200 bg-white p-5">
@@ -56,9 +30,9 @@
 
         <ul class="divide-y divide-gray-100 border-t border-gray-200 text-sm">
             @foreach ($pesanan->detail as $d)
-                <li class="flex items-center justify-between py-2">
-                    <span>{{ $d->produk?->nama }} <span class="text-gray-400">x{{ $d->qty }}</span></span>
-                    <span>Rp {{ number_format($d->subtotal, 0, ',', '.') }}</span>
+                <li class="flex items-start justify-between gap-3 py-2">
+                    <span>{{ $d->produk?->nama }} <span class="text-gray-600">x{{ $d->qty }}</span></span>
+                    <span class="shrink-0">Rp {{ number_format($d->subtotal, 0, ',', '.') }}</span>
                 </li>
             @endforeach
         </ul>
@@ -72,52 +46,22 @@
         </dl>
     </section>
 
-    {{-- Pembayaran via Midtrans --}}
-    <section class="rounded-xl border border-gray-200 bg-white p-5">
-        <h2 class="mb-3 text-sm font-semibold">Pembayaran</h2>
-
-        @if ($pesanan->status_pembayaran === 'paid')
-            <p class="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-800">Pembayaran dikonfirmasi Midtrans. Terima kasih!</p>
-            <p class="mt-2 text-xs text-gray-500">Metode pembayaran tercatat di jendela Midtrans (QRIS / e-wallet / transfer / kartu).</p>
-        @elseif ($pesanan->status_pesanan === 'dibatalkan')
-            <p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">Pesanan ini dibatalkan.</p>
-        @else
-            <p class="mb-3 text-sm text-gray-600">
-                Selesaikan pembayaran sebesar <strong>Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</strong> melalui jendela Midtrans (QRIS, e-wallet, transfer bank, atau kartu).
-            </p>
-
-            <a href="{{ route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id]) }}"
-               class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800">
-                {{ $pesanan->status_pembayaran === 'failed' ? 'Coba Bayar Ulang' : 'Bayar Sekarang' }}
-            </a>
-
-            @can('batalkan', $pesanan)
-                <form method="POST" action="{{ route('pesanan.batalkan', $pesanan) }}" class="mt-5 border-t border-gray-200 pt-4"
-                      onsubmit="return confirm('Batalkan pesanan {{ $pesanan->kode }}? Tindakan ini tidak dapat dibatalkan.')">
-                    @csrf
-                    <p class="mb-2 text-xs text-gray-500">Belum jadi membayar? Pesanan bisa dibatalkan selama pembayaran belum terkonfirmasi Midtrans.</p>
-                    <x-button varian="danger" class="w-full">Batalkan Pesanan</x-button>
-                </form>
-            @endcan
-        @endif
-    </section>
+    @if ($pesanan->relationLoaded('riwayat') && $pesanan->riwayat->isNotEmpty())
+        <section class="rounded-xl border border-gray-200 bg-white p-5" aria-label="Riwayat pesanan">
+            <h2 class="mb-4 text-sm font-semibold">Riwayat Pesanan</h2>
+            <ol class="space-y-3 border-l border-gray-200 pl-4">
+                @foreach ($pesanan->riwayat->sortByDesc('created_at') as $r)
+                    <li class="relative">
+                        <span class="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600"></span>
+                        <p class="text-sm font-medium">{{ \App\Support\CatatanPesanan::label($r->status) }}</p>
+                        @if ($r->keterangan)
+                            <p class="text-xs text-gray-500">{{ $r->keterangan }}</p>
+                        @endif
+                        <p class="text-xs text-gray-600">{{ $r->created_at?->translatedFormat('d M Y H:i') }}</p>
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    @endif
 </div>
-
-@if ($pesanan->relationLoaded('riwayat') && $pesanan->riwayat->isNotEmpty())
-    <section class="mt-6 rounded-xl border border-gray-200 bg-white p-5" aria-label="Riwayat pesanan">
-        <h2 class="mb-4 text-sm font-semibold">Riwayat Pesanan</h2>
-        <ol class="space-y-3 border-l border-gray-200 pl-4">
-            @foreach ($pesanan->riwayat->sortByDesc('created_at') as $r)
-                <li class="relative">
-                    <span class="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600"></span>
-                    <p class="text-sm font-medium">{{ \App\Support\CatatanPesanan::label($r->status) }}</p>
-                    @if ($r->keterangan)
-                        <p class="text-xs text-gray-500">{{ $r->keterangan }}</p>
-                    @endif
-                    <p class="text-xs text-gray-400">{{ $r->created_at?->translatedFormat('d M Y H:i') }}</p>
-                </li>
-            @endforeach
-        </ol>
-    </section>
-@endif
 @endsection

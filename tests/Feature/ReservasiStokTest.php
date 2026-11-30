@@ -153,6 +153,11 @@ class ReservasiStokTest extends TestCase
 
         $pesanan = PesananProduk::query()->firstOrFail();
 
+        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'belum_ada']);
+            $mock->shouldReceive('batalkanSesiSnap')->once()->andReturnTrue();
+        });
+
         $this->actingAs($akun)
             ->post(route('pesanan.batalkan', $pesanan))
             ->assertSessionHas('status');

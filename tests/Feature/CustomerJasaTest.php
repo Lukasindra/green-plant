@@ -211,6 +211,10 @@ class CustomerJasaTest extends TestCase
             'status_pembayaran' => 'failed',
         ]);
 
+        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'expire']);
+        });
+
         $this->actingAs($customer)
             ->post(route('payment.retry', ['tipe' => 'jasa', 'pesanan' => $pesanan->id]))
             ->assertRedirect(route('payment.show', ['tipe' => 'jasa', 'pesanan' => $pesanan->id]))

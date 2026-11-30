@@ -16,10 +16,13 @@ class KategoriController extends Controller
     public function index(Request $request): View
     {
         $tipe = in_array($request->query('tipe'), self::TIPE, true) ? $request->query('tipe') : null;
+        $kata = $request->query('q');
+        $kata = is_string($kata) ? mb_substr(trim($kata), 0, 100) : '';
 
         $kategori = Kategori::query()
             ->withCount(['produk', 'jasa'])
             ->when($tipe, fn ($query) => $query->where('tipe', $tipe))
+            ->when($kata !== '', fn ($query) => $query->whereLike('nama', '%'.$kata.'%'))
             ->orderBy('tipe')
             ->orderBy('nama')
             ->paginate(20)
@@ -28,6 +31,7 @@ class KategoriController extends Controller
         return view('admin.kategori.index', [
             'kategori' => $kategori,
             'tipe' => $tipe,
+            'kata' => $kata,
         ]);
     }
 

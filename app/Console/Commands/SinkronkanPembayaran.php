@@ -6,6 +6,7 @@ use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\PembayaranService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -22,12 +23,7 @@ class SinkronkanPembayaran extends Command
 
     protected $description = 'Menyinkronkan status pembayaran Midtrans untuk pesanan yang masih belum dibayar';
 
-    public function __construct(private PembayaranService $pembayaran)
-    {
-        parent::__construct();
-    }
-
-    public function handle(): int
+    public function handle(PembayaranService $pembayaran): int
     {
         $hari = (int) $this->option('hari');
 
@@ -62,12 +58,12 @@ class SinkronkanPembayaran extends Command
                 $query->whereNotIn('status_pesanan', ['dibatalkan']);
             }
 
-            $query->chunkById(100, function ($daftar) use ($nama, &$ringkasan): void {
+            $query->chunkById(100, function ($daftar) use ($pembayaran, $nama, &$ringkasan): void {
                 foreach ($daftar as $pesanan) {
                     $ringkasan['diperiksa']++;
 
                     try {
-                        $hasil = $this->pembayaran->sinkronkan($pesanan, $nama);
+                        $hasil = $pembayaran->sinkronkan($pesanan, $nama);
                     } catch (\Throwable $e) {
                         // Satu pesanan bermasalah tidak boleh menghentikan rekonsiliasi lainnya.
                         report($e);
@@ -89,6 +85,10 @@ class SinkronkanPembayaran extends Command
                 . "lunas: {$ringkasan['paid']}, menunggu: {$ringkasan['pending']}, "
                 . "gagal: {$ringkasan['failed']}, tidak diketahui: {$ringkasan['lainnya']}"
             );
+
+            if ($ringkasan['lainnya'] > 0) {
+                Log::warning('Rekonsiliasi menyisakan pembayaran yang belum terkonfirmasi.', ['tipe' => $nama, ...$ringkasan]);
+            }
         }
 
         return self::SUCCESS;

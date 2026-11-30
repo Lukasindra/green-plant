@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\StokTidakCukup;
 use App\Http\Controllers\Controller;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
-use App\Services\ReservasiStokService;
+use App\Services\JadwalJasa;
+use App\Services\PembayaranService;
 use App\Support\CatatanPesanan;
+use App\Support\DaftarPesanan;
 use App\Support\PemberitahuanPesanan;
+use App\Support\PencarianPesanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -24,23 +28,17 @@ class PesananController extends Controller
             : 'semua';
 
         $status = $request->query('status');
-        $semua = $this->ambilPesanan($tipe, $status);
-
-        // Paginasi manual karena data produk & jasa sudah digabung
-        $perHalaman = 15;
-        $halaman = LengthAwarePaginator::resolveCurrentPage();
-        $pesanan = new LengthAwarePaginator(
-            $semua->slice(($halaman - 1) * $perHalaman, $perHalaman)->values(),
-            $semua->count(),
-            $perHalaman,
-            $halaman,
-            ['path' => url()->current(), 'query' => $request->query()]
-        );
+        $status = is_string($status) ? $status : null;
+        $kata = PencarianPesanan::kata($request);
+        $tinjau = $request->boolean('tinjau') && Schema::hasTable('transaksi_midtrans');
+        $pesanan = $this->ambilPesanan($tipe, $status, $kata, $tinjau);
 
         return view('admin.pesanan.index', [
             'pesanan' => $pesanan,
             'tipe' => $tipe,
             'status' => $status,
+            'kata' => $kata,
+            'tinjau' => $tinjau,
         ]);
     }
 
@@ -55,6 +53,7 @@ class PesananController extends Controller
         return view('admin.pesanan.show', [
             'pesanan' => $pesanan,
             'tipe' => 'produk',
+            'transaksi' => $this->transaksi($pesanan),
         ]);
     }
 
@@ -69,7 +68,19 @@ class PesananController extends Controller
         return view('admin.pesanan.show', [
             'pesanan' => $pesanan,
             'tipe' => 'jasa',
+            'transaksi' => $this->transaksi($pesanan),
         ]);
+    }
+
+    private function transaksi(PesananProduk|PesananJasa $pesanan): \Illuminate\Support\Collection
+    {
+        $transaksi = Schema::hasTable('transaksi_midtrans') ? $pesanan->transaksiMidtrans()->latest('id')->get() : collect();
+        $aktif = $pesanan->getAttribute('midtrans_order_id') ?: ($pesanan->snap_token ? $pesanan->invoice_number : null);
+        if ($aktif && ! $transaksi->contains('order_id', $aktif)) {
+            $transaksi->prepend(new \App\Models\TransaksiMidtrans(['order_id' => $aktif, 'status' => $pesanan->status_pembayaran]));
+        }
+
+        return $transaksi;
     }
 
     public function invoiceProduk(PesananProduk $pesanan): View
@@ -96,27 +107,31 @@ class PesananController extends Controller
         return $this->terapkanAksi($request, $pesanan, 'jasa');
     }
 
-    private function ambilPesanan(string $tipe, ?string $status)
+    private function ambilPesanan(string $tipe, ?string $status, string $kata, bool $tinjau): LengthAwarePaginator
     {
-        $status = in_array($status, ['unpaid', 'paid', 'failed', 'dijadwalkan', 'dikerjakan', 'dikirim', 'selesai', 'dibatalkan', 'perlu_tindakan'], true)
+        $status = in_array($status, ['unpaid', 'paid', 'failed', 'refunded', 'dijadwalkan', 'dikerjakan', 'dikirim', 'selesai', 'dibatalkan', 'perlu_tindakan'], true)
             ? $status
             : null;
 
-        $modelTipe = [
-            'produk' => PesananProduk::class,
-            'jasa' => PesananJasa::class,
-        ];
+        $modelTipe = DaftarPesanan::MODEL;
 
-        $hasil = collect();
+        $gabungan = null;
 
         foreach ($modelTipe as $k => $model) {
             if ($tipe !== 'semua' && $tipe !== $k) {
                 continue;
             }
 
-            $query = $model::query()->with(['customer.akun', 'detail']);
+            $query = $model::query()->select('id', 'tanggal_pesan')
+                ->selectRaw('CAST(? AS VARCHAR(10)) AS jenis', [$k]);
+            PencarianPesanan::terapkan($query, $kata);
+            if ($tinjau) {
+                $tabel = $query->getModel()->getTable();
+                $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from('transaksi_midtrans')
+                    ->whereColumn('pesanan_id', $tabel.'.id')->where('tipe', $k)->where('perlu_tinjau', true));
+            }
 
-            if (in_array($status, ['unpaid', 'paid', 'failed'], true)) {
+            if (in_array($status, ['unpaid', 'paid', 'failed', 'refunded'], true)) {
                 $query->where('status_pembayaran', $status);
             } elseif (in_array($status, ['dijadwalkan', 'dikerjakan', 'dikirim', 'selesai', 'dibatalkan', 'perlu_tindakan'], true)) {
                 if (Schema::hasColumn((new $model)->getTable(), 'status_pesanan')) {
@@ -127,19 +142,52 @@ class PesananController extends Controller
                 }
             }
 
-            $hasil = $hasil->merge(
-                $query->orderByDesc('id')->limit(50)->get()
-            );
+            $gabungan = $gabungan ? $gabungan->unionAll($query->toBase()) : $query->toBase();
         }
 
-        return $hasil
-            ->sortByDesc(fn ($pesanan) => [$pesanan->tanggal_pesan?->timestamp, $pesanan->id])
-            ->values();
+        return DaftarPesanan::paginasi($gabungan);
     }
 
     private function terapkanAksi(Request $request, $pesanan, string $tipe): RedirectResponse
     {
         $aksi = $request->input('aksi');
+        if ($aksi === 'batalkan') {
+            $berhasil = app(PembayaranService::class)->batalkanPesanan($pesanan, $tipe, 'Dibatalkan oleh admin.', true);
+
+            return $berhasil
+                ? $this->kembali($request, $tipe, $pesanan, 'Pesanan berhasil dibatalkan.', 'status')
+                : $this->kembali($request, $tipe, $pesanan, 'Pesanan belum dapat dibatalkan. Periksa status pembayaran terbaru.', 'error');
+        }
+
+        if ($aksi === 'cek_transaksi') {
+            $data = $request->validate(['order_id' => ['required', 'string', 'max:255']]);
+            $hasil = app(PembayaranService::class)->periksaTransaksi($pesanan, $tipe, $data['order_id']);
+
+            return $hasil
+                ? $this->kembali($request, $tipe, $pesanan, 'Status transaksi diperiksa di Midtrans.', 'status')
+                : $this->kembali($request, $tipe, $pesanan, 'Status transaksi belum dapat dikonfirmasi.', 'error');
+        }
+
+        if ($tipe === 'produk' && $aksi === 'konfirmasi_stok') {
+            try {
+                $berhasil = app(PembayaranService::class)->konfirmasiStokPesanan($pesanan);
+            } catch (StokTidakCukup $e) {
+                return $this->kembali($request, $tipe, $pesanan, $e->getMessage(), 'error');
+            }
+
+            return $berhasil
+                ? $this->kembali($request, $tipe, $pesanan, 'Stok dipotong. Pesanan siap dikirim.', 'status')
+                : $this->kembali($request, $tipe, $pesanan, 'Pesanan ini tidak menunggu konfirmasi stok.', 'error');
+        }
+        return DB::transaction(function () use ($request, $pesanan, $tipe, $aksi): RedirectResponse {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+
+            return $this->terapkanStatus($request, $segar, $tipe, $aksi);
+        });
+    }
+
+    private function terapkanStatus(Request $request, PesananProduk|PesananJasa $pesanan, string $tipe, mixed $aksi): RedirectResponse
+    {
         $punyaStatusPesanan = Schema::hasColumn($pesanan->getTable(), 'status_pesanan');
         $statusPesanan = $punyaStatusPesanan ? ($pesanan->status_pesanan ?? 'diproses') : 'diproses';
         $lunas = $pesanan->status_pembayaran === 'paid';
@@ -157,7 +205,6 @@ class PesananController extends Controller
             'jadwalkan' => $this->aksiJadwalkan($request, $pesanan, $tipe, $lunas, $punyaStatusPesanan, $statusPesanan),
             'mulai_kerja' => $this->aksiMulaiKerja($pesanan, $tipe, $lunas, $punyaStatusPesanan, $statusPesanan),
             'selesai' => $this->aksiSelesai($pesanan, $tipe, $lunas, $punyaStatusPesanan, $statusPesanan),
-            'batalkan' => $this->aksiBatalkan($pesanan, $lunas, $punyaStatusPesanan, $statusPesanan),
             default => null,
         };
 
@@ -185,7 +232,6 @@ class PesananController extends Controller
             'jadwalkan'   => 'dijadwalkan',
             'mulai_kerja' => 'dikerjakan',
             'selesai'     => 'selesai',
-            'batalkan'    => 'dibatalkan',
             default       => null,
         };
 
@@ -195,22 +241,14 @@ class PesananController extends Controller
 
         CatatanPesanan::catat($pesanan, $status, 'Diperbarui oleh admin.');
 
-        if ($aksi === 'batalkan') {
-            if ($tipe === 'produk') {
-                app(ReservasiStokService::class)->lepas($pesanan);
-            }
-
-            PemberitahuanPesanan::kirim($pesanan, 'dibatalkan', $tipe);
-        }
-
         if ($aksi === 'dikirim') {
-            PemberitahuanPesanan::kirim($pesanan, 'dikirim', $tipe);
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirim($pesanan, 'dikirim', $tipe));
         }
     }
 
     private function aksiDikirim($pesanan, bool $lunas, bool $punyaStatusPesanan, string $statusPesanan): ?string
     {
-        if (! $lunas || in_array($statusPesanan, ['dikirim', 'selesai'], true)) {
+        if (! $lunas || in_array($statusPesanan, ['dikirim', 'selesai', 'perlu_tindakan'], true)) {
             return null;
         }
 
@@ -230,15 +268,14 @@ class PesananController extends Controller
             return null;
         }
 
-        $jadwalBaru = $request->input('jadwal');
-
-        if (filled($jadwalBaru) && Schema::hasColumn($pesanan->getTable(), 'jadwal_pengerjaan')) {
-            try {
-                $pesanan->jadwal_pengerjaan = Carbon::parse($jadwalBaru);
-            } catch (\Throwable) {
-                return null;
-            }
+        $data = $request->validate(['jadwal' => ['nullable', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s']]);
+        $jadwal = $data['jadwal'] ?? $pesanan->jadwal_pengerjaan?->toDateTimeString();
+        if (! $jadwal) {
+            return null;
         }
+
+        $jasaIds = $pesanan->detail()->whereNotNull('jasa_id')->pluck('jasa_id')->all();
+        $pesanan->jadwal_pengerjaan = app(JadwalJasa::class)->pastikanTersedia($jadwal, $jasaIds, $pesanan->id);
 
         $pesanan->status_pesanan = 'dijadwalkan';
 
@@ -248,8 +285,7 @@ class PesananController extends Controller
     // Khusus jasa: pengerjaan di lokasi dimulai.
     private function aksiMulaiKerja($pesanan, string $tipe, bool $lunas, bool $punyaStatusPesanan, string $statusPesanan): ?string
     {
-        if ($tipe !== 'jasa' || ! $lunas || ! $punyaStatusPesanan
-            || in_array($statusPesanan, ['dikerjakan', 'selesai', 'dibatalkan'], true)) {
+        if ($tipe !== 'jasa' || ! $lunas || ! $punyaStatusPesanan || $statusPesanan !== 'dijadwalkan') {
             return null;
         }
 
@@ -276,19 +312,6 @@ class PesananController extends Controller
         }
 
         return 'Pesanan ditandai selesai.';
-    }
-
-    private function aksiBatalkan($pesanan, bool $lunas, bool $punyaStatusPesanan, string $statusPesanan): ?string
-    {
-        if ($lunas || in_array($statusPesanan, ['dikirim', 'selesai'], true)) {
-            return null;
-        }
-
-        if ($punyaStatusPesanan) {
-            $pesanan->status_pesanan = 'dibatalkan';
-        }
-
-        return 'Pesanan berhasil dibatalkan.';
     }
 
     private function kembali(Request $request, string $tipe, $pesanan, string $pesan, string $header): RedirectResponse

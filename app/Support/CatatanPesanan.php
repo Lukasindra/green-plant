@@ -42,6 +42,7 @@ class CatatanPesanan
         return match ($status) {
             'dibuat' => 'Pesanan dibuat',
             'lunas' => 'Pembayaran diterima',
+            'dibayar' => 'Stok dikonfirmasi',
             'gagal' => 'Pembayaran gagal',
             'dibatalkan' => 'Pesanan dibatalkan',
             'dikirim' => 'Pesanan dikirim',
@@ -49,6 +50,9 @@ class CatatanPesanan
             'dikerjakan' => 'Pengerjaan dimulai',
             'selesai' => 'Pesanan selesai',
             'perlu_tindakan' => 'Perlu tindakan admin',
+            'pembayaran_perlu_ditinjau' => 'Pembayaran perlu ditinjau',
+            'refund' => 'Dana dikembalikan',
+            'partial_refund' => 'Sebagian dana dikembalikan',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
     }

@@ -8,10 +8,12 @@
         <x-button href="{{ route('admin.jasa.create') }}">+ Tambah Jasa</x-button>
     </div>
 
+    <x-filter-katalog-admin tipe="jasa" :kategori="$kategori" :kategori-aktif="$kategoriAktif" :kata="$kata" />
+
     <x-panel>
         @if ($jasa->isEmpty())
             <div class="px-6 py-14 text-center">
-                <p class="font-semibold text-gray-800">Belum ada jasa.</p>
+                <p class="font-semibold text-gray-800">Tidak ada jasa yang cocok dengan filter.</p>
                 <a href="{{ route('admin.jasa.create') }}" class="mt-3 inline-flex text-sm font-semibold text-brand-800 hover:text-brand-900">Tambah jasa pertama</a>
             </div>
         @else

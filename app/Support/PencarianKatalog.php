@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 
 /**
  * Pencarian katalog yang konsisten untuk produk dan jasa.
@@ -12,6 +13,15 @@ use Illuminate\Database\Eloquent\Builder;
  */
 trait PencarianKatalog
 {
+    /** @param list<string> $filter */
+    protected function parameterKatalog(Request $request, array $filter = []): array
+    {
+        return array_filter(
+            $request->only(['q', 'kategori', 'page', ...$filter]),
+            fn (mixed $nilai): bool => is_scalar($nilai) && filled($nilai),
+        );
+    }
+
     protected function terapkanPencarian(Builder $query, string $q): Builder
     {
         if ($q === '') {

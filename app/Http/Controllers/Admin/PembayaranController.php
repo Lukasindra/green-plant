@@ -3,10 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PesananJasa;
-use App\Models\PesananProduk;
+use App\Support\DaftarPesanan;
+use App\Support\PencarianPesanan;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 /**
@@ -21,66 +20,41 @@ class PembayaranController extends Controller
             ? $request->query('tipe')
             : 'semua';
 
-        $jenis = in_array($request->query('jenis'), ['unpaid', 'paid', 'failed'], true)
+        $jenis = in_array($request->query('jenis'), ['unpaid', 'paid', 'failed', 'refunded'], true)
             ? $request->query('jenis')
             : 'unpaid';
 
-        $semua = $this->ambilPesanan($tipe, $jenis);
+        $kata = PencarianPesanan::kata($request);
+        $gabungan = null;
+        $ringkasan = array_fill_keys(['unpaid', 'paid', 'failed', 'refunded'], ['jumlah' => 0, 'nilai' => 0]);
 
-        // Paginasi manual karena data produk & jasa sudah digabung
-        $perHalaman = 15;
-        $halaman = LengthAwarePaginator::resolveCurrentPage();
-        $pesanan = new LengthAwarePaginator(
-            $semua->slice(($halaman - 1) * $perHalaman, $perHalaman)->values(),
-            $semua->count(),
-            $perHalaman,
-            $halaman,
-            ['path' => url()->current(), 'query' => $request->query()]
-        );
-
-        $ringkasan = [];
-        foreach (['unpaid', 'paid', 'failed'] as $k) {
-            $data = $this->ambilPesanan($tipe, $k);
-            $ringkasan[$k] = [
-                'jumlah' => $data->count(),
-                'nilai'  => (int) $data->sum('total_bayar'),
-            ];
-        }
-
-        return view('admin.pembayaran.index', [
-            'pesanan'   => $pesanan,
-            'tipe'      => $tipe,
-            'jenis'     => $jenis,
-            'ringkasan' => $ringkasan,
-        ]);
-    }
-
-    private function ambilPesanan(string $tipe, string $jenis)
-    {
-        $modelTipe = [
-            'produk' => PesananProduk::class,
-            'jasa'   => PesananJasa::class,
-        ];
-
-        $hasil = collect();
-
-        foreach ($modelTipe as $k => $model) {
-            if ($tipe !== 'semua' && $tipe !== $k) {
+        foreach (DaftarPesanan::MODEL as $kunci => $model) {
+            if ($tipe !== 'semua' && $tipe !== $kunci) {
                 continue;
             }
 
-            $hasil = $hasil->merge(
-                $model::query()
-                    ->with(['customer.akun', 'detail'])
-                    ->where('status_pembayaran', $jenis)
-                    ->orderByDesc('id')
-                    ->limit(50)
-                    ->get()
-            );
+            $basis = PencarianPesanan::terapkan($model::query(), $kata);
+            $ringkasanTipe = (clone $basis)->select('status_pembayaran')
+                ->selectRaw('COUNT(*) AS jumlah, SUM(total_bayar) AS nilai')
+                ->whereIn('status_pembayaran', array_keys($ringkasan))
+                ->groupBy('status_pembayaran')->toBase()->get();
+
+            foreach ($ringkasanTipe as $baris) {
+                $ringkasan[$baris->status_pembayaran]['jumlah'] += (int) $baris->jumlah;
+                $ringkasan[$baris->status_pembayaran]['nilai'] += (int) $baris->nilai;
+            }
+
+            $query = $basis->where('status_pembayaran', $jenis)->select('id', 'tanggal_pesan')
+                ->selectRaw('CAST(? AS VARCHAR(10)) AS jenis', [$kunci])->toBase();
+            $gabungan = $gabungan ? $gabungan->unionAll($query) : $query;
         }
 
-        return $hasil
-            ->sortByDesc(fn ($pesanan) => [$pesanan->tanggal_pesan?->timestamp, $pesanan->id])
-            ->values();
+        return view('admin.pembayaran.index', [
+            'pesanan' => DaftarPesanan::paginasi($gabungan),
+            'tipe' => $tipe,
+            'jenis' => $jenis,
+            'kata' => $kata,
+            'ringkasan' => $ringkasan,
+        ]);
     }
 }

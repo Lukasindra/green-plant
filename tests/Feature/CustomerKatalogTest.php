@@ -130,4 +130,20 @@ class CustomerKatalogTest extends TestCase
             ->assertOk()
             ->assertDontSee('Bonsai Premium');
     }
+
+    public function test_navigasi_produk_membawa_filter_dan_halaman_katalog(): void
+    {
+        $filter = ['q' => 'monstera', 'min_harga' => 100000, 'maks' => 200000, 'stok' => 'tersedia', 'urut' => 'termurah'];
+        $this->get(route('produk.index', $filter))
+            ->assertOk()
+            ->assertSee('id="q-katalog"', false)
+            ->assertSee('type="hidden" name="stok" value="tersedia"', false)
+            ->assertSee('href="'.e(route('produk.show', ['produk' => 1, ...$filter])).'"', false);
+
+        $halaman = ['q' => 'monstera', 'page' => 2, ...$filter];
+        $this->get(route('produk.show', ['produk' => 1, ...$halaman]))
+            ->assertOk()
+            ->assertSee('href="'.e(route('produk.index', $halaman)).'#produk-1"', false)
+            ->assertDontSee('type="hidden" name="page"', false);
+    }
 }

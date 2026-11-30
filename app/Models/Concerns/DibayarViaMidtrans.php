@@ -16,6 +16,31 @@ trait DibayarViaMidtrans
     public const STATUS_UNPAID = 'unpaid';
     public const STATUS_PAID   = 'paid';
     public const STATUS_FAILED = 'failed';
+    public const STATUS_REFUNDED = 'refunded';
+
+    public function aturBatasPembayaran(?\Illuminate\Support\Carbon $batasJadwal = null): void
+    {
+        if (Schema::hasColumn($this->getTable(), 'pembayaran_kedaluwarsa_pada')) {
+            $batas = now()->addHours((int) config('midtrans.kedaluwarsa_jam', 24));
+            if ($batasJadwal && $batasJadwal->lessThan($batas)) {
+                $batas = $batasJadwal->copy()->setTimezone(config('app.timezone'));
+            }
+            $this->pembayaran_kedaluwarsa_pada = $batas->toDateTimeString();
+        }
+    }
+
+    public function pembayaranKedaluwarsa(): bool
+    {
+        return filled($this->pembayaran_kedaluwarsa_pada)
+            && now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($this->pembayaran_kedaluwarsa_pada));
+    }
+
+    public function transaksiMidtrans(): \Illuminate\Database\Eloquent\Builder
+    {
+        return \App\Models\TransaksiMidtrans::query()
+            ->where('tipe', $this instanceof PesananProduk ? 'produk' : 'jasa')
+            ->where('pesanan_id', $this->getKey());
+    }
 
     /** Apakah pesanan ini sudah lunas menurut Midtrans. */
     public function sudahLunas(): bool

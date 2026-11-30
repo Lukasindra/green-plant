@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\DetailPesananJasa;
 use App\Models\Jasa;
 use App\Models\Kategori;
+use App\Support\FotoKatalog;
+use App\Support\PencarianKatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -14,13 +16,21 @@ use Illuminate\View\View;
 
 class JasaController extends Controller
 {
+    use PencarianKatalog;
+
     public function index(Request $request): View
     {
+        $kata = $request->query('q');
+        $kata = is_string($kata) ? mb_substr(trim($kata), 0, 100) : '';
+        $kategoriAktif = $request->integer('kategori');
+        $query = $this->terapkanPencarian(Jasa::query()->with('kategori'), $kata);
+        $query->when($kategoriAktif > 0, fn ($query) => $query->where('kategori_id', $kategoriAktif));
+
         return view('admin.jasa.index', [
-            'jasa' => Jasa::query()
-                ->with('kategori')
-                ->orderByDesc('id')
-                ->paginate(15),
+            'jasa' => $query->orderByDesc('id')->paginate(15)->withQueryString(),
+            'kategori' => Kategori::query()->where('tipe', 'jasa')->orderBy('nama')->get(),
+            'kategoriAktif' => $kategoriAktif,
+            'kata' => $kata,
         ]);
     }
 
@@ -136,7 +146,13 @@ class JasaController extends Controller
 
         $image = $request->file('foto');
         $photo = $image->hashName();
-        $image->move($directory, $photo);
+        if (File::put($directory.'/'.$photo, $image->get()) === false) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'foto' => 'Foto gagal disimpan. Silakan coba lagi.',
+            ]);
+        }
+
+        FotoKatalog::buatVarian('images/jasa/'.$photo);
 
         return $photo;
     }
@@ -152,5 +168,6 @@ class JasaController extends Controller
         if (File::isFile($path)) {
             File::delete($path);
         }
+        FotoKatalog::hapusVarian('images/jasa/'.$photo);
     }
 }

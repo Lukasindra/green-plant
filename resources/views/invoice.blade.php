@@ -24,14 +24,12 @@
         <p class="font-medium">{{ $pesanan->tanggal_pesan?->translatedFormat('d M Y') }}</p>
         <p class="text-gray-500">Kode: {{ $pesanan->kode }}</p>
         <p class="mt-1">
-            <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $pesanan->status_pembayaran === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
-                {{ $pesanan->status_pembayaran === 'paid' ? 'LUNAS' : strtoupper($pesanan->status_pembayaran) }}
-            </span>
+            <x-status-badge :nilai="$pesanan->status_pembayaran" />
         </p>
     </div>
 </div>
 
-<div class="grid gap-6 py-6 sm:grid-cols-2">
+<div class="grid gap-6 py-6 break-words sm:grid-cols-2">
     <div>
         <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Ditagihkan kepada</p>
         <p class="mt-1 text-sm font-medium">{{ $akun?->nama ?? 'Pelanggan' }}</p>
@@ -58,28 +56,29 @@
     </div>
 </div>
 
-<table class="w-full border-collapse text-sm">
+<table class="w-full table-fixed border-collapse text-xs sm:text-sm">
+    <caption class="sr-only">Rincian item invoice</caption>
     <thead>
         <tr class="border-y border-gray-200 bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
-            <th class="px-3 py-2 font-medium">Item</th>
-            <th class="px-3 py-2 text-center font-medium">Qty</th>
-            <th class="px-3 py-2 text-right font-medium">Harga</th>
-            <th class="px-3 py-2 text-right font-medium">Subtotal</th>
+            <th scope="col" class="w-[34%] px-1 py-2 font-medium sm:px-3">Item</th>
+            <th scope="col" class="w-[12%] px-1 py-2 text-center font-medium sm:px-3">Qty</th>
+            <th scope="col" class="w-[27%] px-1 py-2 text-right font-medium sm:px-3">Harga</th>
+            <th scope="col" class="w-[27%] px-1 py-2 text-right font-medium sm:px-3">Subtotal</th>
         </tr>
     </thead>
     <tbody>
         @foreach ($pesanan->detail as $d)
             <tr class="border-b border-gray-100">
-                <td class="px-3 py-3">{{ $tipe === 'jasa' ? ($d->jasa?->nama ?? 'Jasa') : ($d->produk?->nama ?? 'Produk') }}</td>
-                <td class="px-3 py-3 text-center">{{ $d->qty }}</td>
-                <td class="px-3 py-3 text-right">Rp {{ number_format((int) $d->harga, 0, ',', '.') }}</td>
-                <td class="px-3 py-3 text-right">Rp {{ number_format((int) $d->subtotal, 0, ',', '.') }}</td>
+                <td class="break-words px-1 py-3 sm:px-3">{{ $tipe === 'jasa' ? ($d->jasa?->nama ?? 'Jasa') : ($d->produk?->nama ?? 'Produk') }}</td>
+                <td class="break-words px-1 py-3 text-center sm:px-3">{{ $d->qty }}</td>
+                <td class="break-words px-1 py-3 text-right sm:px-3">Rp {{ number_format((int) $d->harga, 0, ',', '.') }}</td>
+                <td class="break-words px-1 py-3 text-right sm:px-3">Rp {{ number_format((int) $d->subtotal, 0, ',', '.') }}</td>
             </tr>
         @endforeach
     </tbody>
 </table>
 
-<div class="mt-4 ml-auto max-w-xs space-y-1 text-sm">
+<div class="total-invoice mt-4 ml-auto max-w-xs space-y-1 text-sm">
     <div class="flex justify-between"><span class="text-gray-500">Subtotal</span><span>Rp {{ number_format((int) $subtotal, 0, ',', '.') }}</span></div>
     @if ($tipe === 'produk')
         <div class="flex justify-between"><span class="text-gray-500">Ongkir</span><span>Rp {{ number_format($ongkir, 0, ',', '.') }}</span></div>

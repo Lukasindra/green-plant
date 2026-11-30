@@ -2,25 +2,27 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f2f8f2">
     <title>@hasSection('judul')@yield('judul')@else Dashboard @endif | Admin | Green Plant</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
-        #sb { transform: translateX(-100%); transition: transform .2s ease; }
+        #sb { visibility: hidden; transform: translateX(-100%); transition: transform .2s ease; }
         #sb-main { transition: padding .2s ease; }
         #sb-backdrop { opacity: 0; transition: opacity .2s ease; }
-        html.sb-mobile-open #sb { transform: none; }
+        html.sb-mobile-open #sb { visibility: visible; transform: none; }
         html.sb-mobile-open #sb-backdrop { opacity: 1; pointer-events: auto; }
         html.sb-mobile-open { overflow: hidden; }
         @media (min-width: 1024px) {
-            #sb, html.sb-mobile-open #sb { transform: none; }
+            #sb, html.sb-mobile-open #sb { visibility: visible; transform: none; }
             #sb-main { padding-left: 15rem; }
-            html.sb-desktop-closed #sb { transform: translateX(-100%); }
+            html.sb-desktop-closed #sb { visibility: hidden; transform: translateX(-100%); }
             html.sb-desktop-closed #sb-main { padding-left: 0; }
             #sb-backdrop { display: none; }
         }
     </style>
+    <noscript><style>#sb-toggle, #sb-close { display: none; }</style></noscript>
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-800 antialiased">
 <a href="#sb-main"
@@ -113,6 +115,20 @@
                 </span>
             </div>
         </header>
+        <noscript>
+            <details class="border-b border-gray-200 bg-white px-4 py-2 lg:hidden">
+                <summary class="cursor-pointer text-sm font-semibold text-brand-800">Navigasi admin</summary>
+                <nav aria-label="Navigasi admin seluler" class="grid gap-2 py-3 text-sm">
+                    @foreach ($adminMenu as [$nama, $rute, $ikon, $polaAktif])
+                        <a href="{{ route($rute) }}" @if (request()->routeIs($polaAktif)) aria-current="page" @endif>{{ $nama }}</a>
+                    @endforeach
+                    <form action="{{ route('logout') }}" method="post">
+                        @csrf
+                        <button type="submit" class="text-brand-800 underline">Logout</button>
+                    </form>
+                </nav>
+            </details>
+        </noscript>
 
         <main class="min-w-0 flex-1">
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
@@ -146,7 +162,12 @@
                     var closed = html.classList.toggle('sb-desktop-closed');
                     try { localStorage.setItem(key, closed ? 'closed' : 'open') } catch (e) {}
                 } else {
-                    html.classList.toggle('sb-mobile-open');
+                    if (html.classList.contains('sb-mobile-open')) {
+                        tutupMobile();
+                    } else {
+                        html.classList.add('sb-mobile-open');
+                        document.getElementById('sb-close').focus();
+                    }
                 }
                 refreshAria();
             }
@@ -155,6 +176,7 @@
                 if (!html.classList.contains('sb-mobile-open')) return;
                 html.classList.remove('sb-mobile-open');
                 refreshAria();
+                btn.focus();
             }
 
             var btn = document.getElementById('sb-toggle');
@@ -179,19 +201,6 @@
             refreshAria();
         })();
 
-        // Anti double-submit: kunci tombol submit form POST selama diproses.
-        // Form yang dibatalkan lewat confirm() (defaultPrevented) tidak ikut dikunci.
-        document.addEventListener('submit', function (e) {
-            var form = e.target;
-            if (!(form instanceof HTMLFormElement)) return;
-            if ((form.getAttribute('method') || '').toLowerCase() !== 'post') return;
-            if (e.defaultPrevented) return;
-            var tombol = form.querySelector('button:not([type]), button[type="submit"]');
-            if (!tombol || tombol.disabled) return;
-            tombol.disabled = true;
-            if (!tombol.dataset.labelAsli) tombol.dataset.labelAsli = tombol.textContent;
-            tombol.textContent = 'Memproses…';
-        });
     </script>
 </body>
 </html>

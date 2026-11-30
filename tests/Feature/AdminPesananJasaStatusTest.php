@@ -14,6 +14,7 @@ class AdminPesananJasaStatusTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-18 08:00:00', 'Asia/Jakarta'));
 
         Schema::create('akun', function (Blueprint $table): void {
             $table->id();
@@ -154,7 +155,7 @@ class AdminPesananJasaStatusTest extends TestCase
         $id = $this->buatPesananJasa($customer, 'PSN-J-103', 150000, ['status_pembayaran' => 'paid']);
 
         $this->actingAs($admin)
-            ->post(route('admin.pesanan.jasa.aksi', $id), ['aksi' => 'jadwalkan'])
+            ->post(route('admin.pesanan.jasa.aksi', $id), ['aksi' => 'jadwalkan', 'jadwal' => '2026-11-19T09:00'])
             ->assertSessionHas('status', 'Pesanan jasa dijadwalkan.');
         $this->assertDatabaseHas('pesanan_jasa', ['id' => $id, 'status_pesanan' => 'dijadwalkan']);
 
@@ -224,12 +225,20 @@ class AdminPesananJasaStatusTest extends TestCase
         [$customer] = $this->buatCustomer('Oki Pratama');
         $lunas = $this->buatPesananJasa($customer, 'PSN-J-107', 70000, ['status_pembayaran' => 'paid']);
         $belum = $this->buatPesananJasa($customer, 'PSN-J-108', 70000);
+        $dijadwalkan = $this->buatPesananJasa($customer, 'PSN-J-118', 70000, [
+            'status_pembayaran' => 'paid',
+            'status_pesanan' => 'dijadwalkan',
+        ]);
 
         $this->withoutVite()
             ->actingAs($admin)
             ->get(route('admin.pesanan.jasa.show', $lunas))
             ->assertOk()
             ->assertSee('Jadwalkan Pengerjaan')
+            ->assertDontSee('Mulai Dikerjakan');
+
+        $this->get(route('admin.pesanan.jasa.show', $dijadwalkan))
+            ->assertOk()
             ->assertSee('Mulai Dikerjakan');
 
         $this->withoutVite()

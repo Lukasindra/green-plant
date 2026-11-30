@@ -232,6 +232,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
         $id = $this->buatPesananProduk($customer, 'PSN-P-352', 60000, [
             'tanggal_pesan'     => $this->hariLalu(3),
             'midtrans_order_id' => 'INV-20261026-AS01',
+            'snap_token'        => 'snap-as01',
         ]);
 
         $this->mock(MidtransService::class, function ($mock): void {
@@ -239,6 +240,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
                 'order_id'           => 'INV-20261026-AS01',
                 'transaction_status' => 'belum_ada',
             ]);
+            $mock->shouldReceive('batalkanSesiSnap')->once()->with('snap-as01')->andReturnTrue();
         });
 
         $this->artisan('pesanan:batalkan-kedaluwarsa')

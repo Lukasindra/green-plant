@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
+use App\Support\FotoKatalog;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -172,7 +173,7 @@ class AdminProdukTest extends TestCase
                 'deskripsi' => 'Tanaman hias untuk ruangan.',
                 'harga' => 25000,
                 'stok' => 8,
-                'foto' => UploadedFile::fake()->image('monstera.jpg'),
+                'foto' => UploadedFile::fake()->image('monstera.jpg', 800, 600),
             ]);
 
         $response->assertRedirect(route('admin.produk.index'))
@@ -186,7 +187,17 @@ class AdminProdukTest extends TestCase
         $this->assertNotEmpty($product->foto);
         $this->assertFileExists(public_path('images/produk/'.$product->foto));
 
-        File::delete(public_path('images/produk/'.$product->foto));
+        $path = 'images/produk/'.$product->foto;
+        try {
+            if (function_exists('imagewebp')) {
+                $varian = FotoKatalog::varian($path);
+                $this->assertSame([320, 640], array_keys($varian));
+                $this->assertSame(640, getimagesize(public_path($varian[640]))[0]);
+            }
+        } finally {
+            FotoKatalog::hapusVarian($path);
+            File::delete(public_path($path));
+        }
     }
 
     public function test_product_creation_rejects_a_service_category(): void

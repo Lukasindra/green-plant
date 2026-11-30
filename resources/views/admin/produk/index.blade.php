@@ -8,10 +8,12 @@
         <x-button href="{{ route('admin.produk.create') }}">+ Tambah Produk</x-button>
     </div>
 
+    <x-filter-katalog-admin tipe="produk" :kategori="$kategori" :kategori-aktif="$kategoriAktif" :kata="$kata" :stok="$stok" />
+
     <x-panel>
         @if ($produk->isEmpty())
             <div class="px-6 py-14 text-center">
-                <p class="font-semibold text-gray-800">Belum ada produk.</p>
+                <p class="font-semibold text-gray-800">Tidak ada produk yang cocok dengan filter.</p>
                 <a href="{{ route('admin.produk.create') }}" class="mt-3 inline-flex text-sm font-semibold text-brand-800 hover:text-brand-900">Tambah produk pertama</a>
             </div>
         @else

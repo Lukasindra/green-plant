@@ -151,6 +151,10 @@ class CheckoutMidtransTest extends TestCase
             'status_pembayaran' => 'failed',
         ]);
 
+        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'expire']);
+        });
+
         $this->actingAs($akun)
             ->post(route('payment.retry', ['tipe' => 'produk', 'pesanan' => $id]))
             ->assertRedirect(route('payment.show', ['tipe' => 'produk', 'pesanan' => $id]))

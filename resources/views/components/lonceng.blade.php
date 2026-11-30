@@ -8,7 +8,7 @@
             @endif
         </summary>
 
-        <div class="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+        <div class="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-5.5rem)] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg sm:max-w-[calc(100vw-2rem)]">
             <p class="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-gray-900">Notifikasi</p>
 
             @forelse ($item as $n)
@@ -36,6 +36,7 @@
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape') {
                     document.querySelectorAll('details[data-lonceng][open]').forEach(function (d) {
+                        if (d.contains(document.activeElement)) d.querySelector('summary').focus();
                         d.removeAttribute('open');
                     });
                 }

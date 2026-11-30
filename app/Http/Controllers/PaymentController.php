@@ -2,15 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StokTidakCukup;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
+use App\Services\ReservasiStokService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -21,7 +25,7 @@ use Illuminate\View\View;
  *  - success : callback onSuccess Snap -> verifikasi ke API Midtrans; pesanan
  *              hanya ditandai lunas bila Midtrans benar-benar mengonfirmasi.
  *  - status  : polling JSON untuk pembayaran yang selesai belakangan (VA/e-wallet).
- *  - retry   : "Coba Bayar Ulang" -> token BARU dengan order_id invoice_number.'-'.time(),
+ *  - retry   : "Coba Bayar Ulang" -> token BARU dengan order_id invoice_number dengan sufiks acak,
  *              tetap satu record order (invoice_number tidak berubah).
  *
  * Perubahan status sebenarnya ditangani PembayaranService supaya callback,
@@ -45,7 +49,7 @@ class PaymentController extends Controller
         $pesanan = $this->temukan($tipe, $pesanan);
         $this->otorisasi($request, $pesanan);
 
-        if ($pesanan->sudahLunas()) {
+        if ($pesanan->sudahLunas() || $pesanan->status_pembayaran === $pesanan::STATUS_REFUNDED || $pesanan->pembayaranKedaluwarsa()) {
             return $this->keSukses($tipe, $pesanan);
         }
 
@@ -134,28 +138,51 @@ class PaymentController extends Controller
         $pesanan = $this->temukan($tipe, $pesanan);
         $this->otorisasi($request, $pesanan);
 
-        if ($pesanan->sudahLunas()) {
-            return $this->keShow($tipe, $pesanan)->with('info', 'Pesanan ini sudah lunas.');
-        }
+        return DB::transaction(function () use ($pesanan, $tipe): RedirectResponse {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+            if ($this->pembayaran->dibatalkan($segar)) {
+                return $this->keShow($tipe, $segar)->with('error', 'Pesanan ini sudah dibatalkan.');
+            }
+            if (! $segar->masihBelumDibayar() || $segar->pembayaranKedaluwarsa()) {
+                return $this->keSukses($tipe, $segar)->with('error', 'Pembayaran pesanan ini sudah ditutup.');
+            }
 
-        if ($this->pembayaran->dibatalkan($pesanan)) {
-            return $this->keShow($tipe, $pesanan)->with('error', 'Pesanan ini sudah dibatalkan.');
-        }
+            if (filled($segar->getAttribute('midtrans_order_id')) || filled($segar->snap_token)) {
+                $hasil = $this->pembayaran->sinkronkan($segar, $tipe);
+                if ($hasil['status'] === 'paid' || $hasil['status'] === 'refunded') {
+                    return $this->keSukses($tipe, $segar)->with('info', 'Status pembayaran sudah diperbarui.');
+                }
 
-        try {
-            $orderIdBaru = $this->invoiceUntukMidtrans($pesanan) . '-' . time();
-            $token       = $this->mintaToken($tipe, $pesanan, $orderIdBaru);
-        } catch (\Throwable $e) {
-            Log::warning('Bayar ulang Midtrans gagal: ' . $e->getMessage());
+                if (($hasil['belum_ada'] ?? false) && filled($segar->snap_token)) {
+                    return $this->keShow($tipe, $segar)->with('info', 'Gunakan tombol Bayar Sekarang untuk membuka sesi pembayaran yang tersedia.');
+                }
 
-            return $this->keShow($tipe, $pesanan)
-                ->with('error', $this->pesanError($e));
-        }
+                if ($hasil['status'] !== 'failed' && ! ($hasil['belum_ada'] ?? false)) {
+                    return $this->keShow($tipe, $segar)->with('error', 'Pembayaran sebelumnya masih aktif atau belum bisa dipastikan. Tunggu konfirmasi Midtrans.');
+                }
 
-        $this->pembayaran->simpanToken($pesanan, $orderIdBaru, $token);
+                $segar->refresh();
+            }
 
-        return $this->keShow($tipe, $pesanan)
-            ->with('status', 'Token pembayaran baru berhasil dibuat. Lanjutkan pembayaran.');
+            try {
+                if ($segar instanceof PesananProduk) {
+                    app(ReservasiStokService::class)->pastikanUntukBayarUlang($segar);
+                }
+                $orderId = $this->invoiceUntukMidtrans($segar).'-'.Str::lower(Str::random(12));
+                $token = $this->mintaToken($tipe, $segar, $orderId);
+            } catch (StokTidakCukup $e) {
+                return $this->keShow($tipe, $segar)->with('error', $e->getMessage());
+            } catch (\RuntimeException $e) {
+                Log::warning('Bayar ulang Midtrans gagal.', ['pesanan_id' => $segar->id]);
+
+                return $this->keShow($tipe, $segar)->with('error', $this->pesanError($e));
+            }
+
+            $this->pembayaran->simpanToken($segar, $orderId, $token);
+
+            return $this->keShow($tipe, $segar)
+                ->with('status', 'Token pembayaran baru berhasil dibuat. Lanjutkan pembayaran.');
+        });
     }
 
     // ------------------------------------------------------------ internals
@@ -191,7 +218,8 @@ class PaymentController extends Controller
                 $orderId,
                 (int) $pesanan->total_bayar,
                 MidtransService::itemDetails($baris),
-                ['nama' => $akun->nama, 'email' => $akun->email, 'no_hp' => $akun->no_hp]
+                ['nama' => $akun->nama, 'email' => $akun->email, 'no_hp' => $akun->no_hp],
+                $pesanan->pembayaran_kedaluwarsa_pada
             );
         }
 
@@ -209,7 +237,8 @@ class PaymentController extends Controller
             $orderId,
             (int) $pesanan->total_bayar,
             MidtransService::itemDetails($baris, (int) $pesanan->ongkir),
-            ['nama' => $akun->nama, 'email' => $akun->email, 'no_hp' => $akun->no_hp]
+            ['nama' => $akun->nama, 'email' => $akun->email, 'no_hp' => $akun->no_hp],
+                $pesanan->pembayaran_kedaluwarsa_pada
         );
     }
 
