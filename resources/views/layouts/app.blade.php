@@ -38,23 +38,32 @@
         $diKatalog = request()->routeIs('produk.index', 'jasa.index');
         $kataCari = request()->query('q');
         $kataCari = is_string($kataCari) ? $kataCari : '';
-        $menu = [
-            ['Beranda', url('/'), request()->is('/')],
-            ['Produk', route('produk.index'), request()->routeIs('produk.*')],
-            ['Jasa', route('jasa.index'), request()->routeIs('jasa.*')],
-            ['Tentang Kami', route('tentang'), request()->routeIs('tentang')],
-            ['Kontak', route('kontak'), request()->routeIs('kontak')],
-        ];
         $akun = auth()->user();
-        if ($akun?->isCustomer()) {
-            $menu[] = ['Favorit', route('favorit.index'), request()->routeIs('favorit.*')];
-            $menu[] = ['Pesanan Saya', route('pesanan.index'), request()->routeIs('pesanan.*', 'pesanan-jasa.*', 'payment.*')];
+        $modeKurir = (bool) $akun?->isKurir();
+
+        if ($modeKurir) {
+            $menu = [
+                ['Tugas Antar', route('kurir.index'), request()->routeIs('kurir.*')],
+                ['Profil Saya', route('profil.index'), request()->routeIs('profil.*')],
+            ];
+        } else {
+            $menu = [
+                ['Beranda', url('/'), request()->is('/')],
+                ['Produk', route('produk.index'), request()->routeIs('produk.*')],
+                ['Jasa', route('jasa.index'), request()->routeIs('jasa.*')],
+                ['Tentang Kami', route('tentang'), request()->routeIs('tentang')],
+                ['Kontak', route('kontak'), request()->routeIs('kontak')],
+            ];
+            if ($akun?->isCustomer()) {
+                $menu[] = ['Favorit', route('favorit.index'), request()->routeIs('favorit.*')];
+                $menu[] = ['Pesanan Saya', route('pesanan.index'), request()->routeIs('pesanan.*', 'pesanan-jasa.*', 'payment.*')];
+            }
         }
     @endphp
 
     <header class="border-b border-gray-200 bg-white">
         <div class="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-3 xl:gap-6">
-            <a href="{{ url('/') }}" class="shrink-0"><x-logo /></a>
+            <a href="{{ $modeKurir ? route('kurir.index') : url('/') }}" class="shrink-0"><x-logo /></a>
 
             <nav aria-label="Navigasi utama" class="hidden items-center gap-3 text-sm lg:flex xl:gap-5">
                 @foreach ($menu as [$nama, $link, $aktif])
@@ -66,16 +75,18 @@
             </nav>
 
             <div class="flex shrink-0 items-center gap-1.5 text-gray-700 xl:gap-3">
-                <x-cari-katalog id="q" :rute="$rutePencarian" :kata="$kataCari" :parameter="$parameterKatalog ?? []"
-                    :tombol="false" class="hidden w-40 lg:flex xl:w-52" />
-                <a href="{{ route('keranjang.index') }}" aria-label="Keranjang{{ $jumlahKeranjang > 0 ? ', '.$jumlahKeranjang.' unit' : '' }}"
-                    @if (request()->routeIs('keranjang.index')) aria-current="page" @endif
-                    class="relative inline-flex h-10 w-10 items-center justify-center rounded-lg transition {{ request()->routeIs('keranjang.index') ? 'bg-brand-100 text-brand-800' : 'text-gray-600 hover:bg-gray-100 hover:text-brand-800' }}">
-                    <svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
-                    @if ($jumlahKeranjang > 0)
-                        <span aria-hidden="true" class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">{{ $jumlahKeranjang > 99 ? '99+' : $jumlahKeranjang }}</span>
-                    @endif
-                </a>
+                @unless ($modeKurir)
+                    <x-cari-katalog id="q" :rute="$rutePencarian" :kata="$kataCari" :parameter="$parameterKatalog ?? []"
+                        :tombol="false" class="hidden w-40 lg:flex xl:w-52" />
+                    <a href="{{ route('keranjang.index') }}" aria-label="Keranjang{{ $jumlahKeranjang > 0 ? ', '.$jumlahKeranjang.' unit' : '' }}"
+                        @if (request()->routeIs('keranjang.index')) aria-current="page" @endif
+                        class="relative inline-flex h-10 w-10 items-center justify-center rounded-lg transition {{ request()->routeIs('keranjang.index') ? 'bg-brand-100 text-brand-800' : 'text-gray-600 hover:bg-gray-100 hover:text-brand-800' }}">
+                        <svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
+                        @if ($jumlahKeranjang > 0)
+                            <span aria-hidden="true" class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">{{ $jumlahKeranjang > 99 ? '99+' : $jumlahKeranjang }}</span>
+                        @endif
+                    </a>
+                @endunless
 
                 @auth
                     <x-lonceng />
