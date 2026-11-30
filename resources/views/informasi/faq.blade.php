@@ -14,7 +14,7 @@
     </details>
     <details class="rounded-lg border border-gray-200 p-4">
         <summary class="cursor-pointer font-semibold">Bagaimana cara memesan jasa taman?</summary>
-        <p class="mt-2">Pilih <a href="{{ route('jasa.index') }}">jasa taman</a>, isi tanggal yang kamu inginkan dan alamat pengerjaan, lalu lakukan pembayaran. Cek status pesanan untuk melihat jadwal yang ditetapkan admin.</p>
+        <p class="mt-2">Pilih <a href="{{ route('jasa.index') }}">jasa taman</a>, pilih tanggal dan jam yang tersedia, lalu isi lokasi pengerjaan dan lanjutkan ke pembayaran. Jadwal yang dikonfirmasi toko akan tampil di halaman Pesanan Saya.</p>
     </details>
     <details class="rounded-lg border border-gray-200 p-4">
         <summary class="cursor-pointer font-semibold">Bagaimana cara mengecek pembayaran dan mencetak invoice?</summary>

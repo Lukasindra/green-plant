@@ -48,52 +48,59 @@
         $akun = auth()->user();
         if ($akun?->isCustomer()) {
             $menu[] = ['Favorit', route('favorit.index'), request()->routeIs('favorit.*')];
+            $menu[] = ['Pesanan Saya', route('pesanan.index'), request()->routeIs('pesanan.*', 'pesanan-jasa.*', 'payment.*')];
         }
     @endphp
 
     <header class="border-b border-gray-200 bg-white">
-        <div class="mx-auto flex max-w-[90rem] items-center justify-between gap-2 px-4 py-3">
-            <a href="{{ url('/') }}"><x-logo /></a>
+        <div class="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-3 xl:gap-6">
+            <a href="{{ url('/') }}" class="shrink-0"><x-logo /></a>
 
-            <nav aria-label="Navigasi utama" class="hidden items-center gap-5 text-sm lg:flex">
+            <nav aria-label="Navigasi utama" class="hidden items-center gap-3 text-sm lg:flex xl:gap-5">
                 @foreach ($menu as [$nama, $link, $aktif])
                     <a href="{{ $link }}" @if ($aktif) aria-current="page" @endif
-                       class="border-b-2 py-1 {{ $aktif ? 'border-brand-700 font-semibold text-brand-700' : 'border-transparent text-gray-600 hover:text-brand-700' }}">
+                       class="whitespace-nowrap border-b-2 py-2 {{ $aktif ? 'border-brand-700 font-semibold text-brand-700' : 'border-transparent text-gray-600 hover:text-brand-700' }}">
                         {{ $nama }}
                     </a>
                 @endforeach
             </nav>
 
-            <div class="flex items-center gap-4 text-gray-700">
+            <div class="flex shrink-0 items-center gap-1.5 text-gray-700 xl:gap-3">
                 <x-cari-katalog id="q" :rute="$rutePencarian" :kata="$kataCari" :parameter="$parameterKatalog ?? []"
-                    :tombol="false" class="hidden w-40 lg:flex" />
-                <a href="{{ route('keranjang.index') }}" aria-label="Keranjang" class="relative hover:text-brand-700">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
+                    :tombol="false" class="hidden w-40 lg:flex xl:w-52" />
+                <a href="{{ route('keranjang.index') }}" aria-label="Keranjang{{ $jumlahKeranjang > 0 ? ', '.$jumlahKeranjang.' unit' : '' }}"
+                    @if (request()->routeIs('keranjang.index')) aria-current="page" @endif
+                    class="relative inline-flex h-10 w-10 items-center justify-center rounded-lg transition {{ request()->routeIs('keranjang.index') ? 'bg-brand-100 text-brand-800' : 'text-gray-600 hover:bg-gray-100 hover:text-brand-800' }}">
+                    <svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.8a1 1 0 0 0 1-.8L20 8H6"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg>
                     @if ($jumlahKeranjang > 0)
-                        <span class="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">{{ $jumlahKeranjang }}</span>
+                        <span aria-hidden="true" class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 text-[10px] font-semibold text-white">{{ $jumlahKeranjang > 99 ? '99+' : $jumlahKeranjang }}</span>
                     @endif
                 </a>
 
                 @auth
                     <x-lonceng />
-                    <div class="hidden items-center gap-3 text-sm lg:flex">
-                        @if (auth()->user()->isCustomer())
-                            <a href="{{ route('pesanan.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Pesanan</a>
-                        @endif
-                        @if (auth()->user()->isKurir())
-                            <a href="{{ route('kurir.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Tugas Antar</a>
-                        @endif
-                        <a href="{{ route('profil.index') }}" class="text-xs font-medium text-gray-600 hover:text-brand-700">Profil</a>
-                        <span class="hidden max-w-32 truncate text-gray-700 md:inline">{{ auth()->user()->nama }}</span>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button type="submit" class="text-xs font-medium text-brand-700 hover:underline">Keluar</button>
-                        </form>
-                    </div>
+                    <details id="menu-akun-desktop" class="relative hidden lg:block">
+                        <summary class="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+                            Akun
+                            <svg aria-hidden="true" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                        </summary>
+                        <div class="absolute right-0 z-40 mt-2 w-56 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+                            <p class="wrap-anywhere border-b border-gray-100 px-3 py-2 text-sm font-semibold text-brand-900">{{ $akun->nama }}</p>
+                            @if ($akun->isKurir())
+                                <a href="{{ route('kurir.index') }}" class="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Tugas Antar</a>
+                            @endif
+                            <a href="{{ route('profil.index') }}" @if (request()->routeIs('profil.*')) aria-current="page" @endif
+                                class="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50">Profil Saya</a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">Keluar</button>
+                            </form>
+                        </div>
+                    </details>
                 @else
-                    <a href="{{ route('login') }}" aria-label="Login" class="hidden hover:text-brand-700 lg:block">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
-                    </a>
+                    <div class="hidden lg:block">
+                        <x-button :href="route('login')" varian="outline">Masuk</x-button>
+                    </div>
                 @endauth
             </div>
         </div>
@@ -113,9 +120,6 @@
 
             <div class="mt-2 border-t border-gray-100 pt-3">
                 @auth
-                    @if (auth()->user()->isCustomer())
-                        <a href="{{ route('pesanan.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Pesanan Saya</a>
-                    @endif
                     @if (auth()->user()->isKurir())
                         <a href="{{ route('kurir.index') }}" class="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-brand-700">Tugas Antar</a>
                     @endif
@@ -202,6 +206,18 @@
             }
         });
 
+        const menuAkun = document.getElementById('menu-akun-desktop');
+        if (menuAkun) {
+            document.addEventListener('click', function (event) {
+                if (menuAkun.open && !menuAkun.contains(event.target)) menuAkun.open = false;
+            });
+            menuAkun.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && menuAkun.open) {
+                    menuAkun.open = false;
+                    menuAkun.querySelector('summary').focus();
+                }
+            });
+        }
     </script>
 </body>
 </html>

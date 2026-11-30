@@ -59,7 +59,7 @@
         @else
             <div class="mt-4 rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-sm">
                 <p class="font-semibold text-gray-800">Tidak ada jasa yang cocok dengan filter ini.</p>
-                <a href="{{ route('jasa.index') }}" class="mt-3 inline-flex font-semibold text-brand-800 underline">Lihat semua jasa</a>
+                <x-button :href="route('jasa.index')" varian="brand-outline" class="mt-3">Lihat Semua Jasa</x-button>
             </div>
         @endif
     </section>

@@ -53,7 +53,7 @@ class JasaController extends Controller
         ]);
     }
 
-    public function show(Request $request, Jasa $jasa): View
+    public function show(Request $request, Jasa $jasa, JadwalJasa $jadwal): View
     {
         $customer = Auth::user()?->customer;
 
@@ -62,6 +62,7 @@ class JasaController extends Controller
             'alamat'   => $customer?->alamat,
             'parameterKatalog' => $this->parameterKatalog($request),
             'batasAwal' => JadwalJasa::waktuMinimum()->ceilMinute(),
+            'jamOperasional' => $jadwal->jamOperasional(),
         ]);
     }
 

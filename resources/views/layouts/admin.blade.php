@@ -36,7 +36,6 @@
     <div id="sb-backdrop" class="pointer-events-none fixed inset-0 z-30 bg-black/50 lg:hidden" aria-hidden="true"></div>
 
     @php
-        // [nama, nama route (null = halaman belum dibuat), ikon, pola route aktif]
         $labelRole = match (auth()->user()->role) {
             'admin' => 'Administrator',
             'kurir' => 'Kurir',
@@ -44,13 +43,13 @@
         };
         $adminMenu = [
             ['Dashboard', 'admin.dashboard', 'dashboard', 'admin.dashboard'],
-            ['Produk', 'admin.produk.index', 'produk', 'admin.produk.*'],
+            ['Produk', 'admin.produk.index', 'produk', 'admin.produk.*', 'Katalog'],
             ['Jasa', 'admin.jasa.index', 'jasa', 'admin.jasa.*'],
             ['Kategori', 'admin.kategori.index', 'kategori', 'admin.kategori.*'],
-            ['Pesanan', 'admin.pesanan.index', 'pesanan', 'admin.pesanan.*'],
+            ['Pesanan', 'admin.pesanan.index', 'pesanan', 'admin.pesanan.*', 'Operasional'],
             ['Pembayaran', 'admin.pembayaran.index', 'pembayaran', 'admin.pembayaran.*'],
             ['Pengiriman', 'admin.pengiriman.index', 'pengiriman', 'admin.pengiriman.*'],
-            ['Laporan', 'admin.laporan.index', 'laporan', 'admin.laporan.*'],
+            ['Laporan', 'admin.laporan.index', 'laporan', 'admin.laporan.*', 'Administrasi'],
             ['Pengguna', 'admin.pengguna.index', 'pengguna', 'admin.pengguna.*'],
             ['Pengaturan', 'admin.pengaturan.index', 'pengaturan', 'admin.pengaturan.*'],
         ];
@@ -69,20 +68,16 @@
         </div>
 
         <nav aria-label="Navigasi admin" class="flex flex-1 flex-col gap-1 px-3 py-4">
-            @foreach ($adminMenu as [$nama, $rute, $ikon, $polaAktif])
-                @if ($rute)
-                    <a href="{{ route($rute) }}" @if (request()->routeIs($polaAktif)) aria-current="page" @endif
-                       class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {{ request()->routeIs($polaAktif) ? 'bg-white/15 font-medium' : 'text-white/80 transition hover:bg-white/10 hover:text-white' }}">
-                        <x-sidebar-ikon :nama="$ikon" />
-                        {{ $nama }}
-                    </a>
-                @else
-                    <span aria-disabled="true" title="Segera hadir"
-                          class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/40">
-                        <x-sidebar-ikon :nama="$ikon" />
-                        {{ $nama }}
-                    </span>
+            @foreach ($adminMenu as $item)
+                @php [$nama, $rute, $ikon, $polaAktif] = $item; @endphp
+                @if (isset($item[4]))
+                    <p class="mt-3 px-3 text-xs font-semibold text-brand-200">{{ $item[4] }}</p>
                 @endif
+                <a href="{{ route($rute) }}" @if (request()->routeIs($polaAktif)) aria-current="page" @endif
+                   class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm {{ request()->routeIs($polaAktif) ? 'bg-white/15 font-medium' : 'text-white/80 transition hover:bg-white/10 hover:text-white' }}">
+                    <x-sidebar-ikon :nama="$ikon" />
+                    {{ $nama }}
+                </a>
             @endforeach
         </nav>
 
@@ -90,7 +85,7 @@
             @csrf
             <button type="submit" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-white/80 transition hover:bg-white/10 hover:text-white">
                 <x-sidebar-ikon nama="keluar" />
-                Logout
+                Keluar
             </button>
         </form>
     </aside>
@@ -124,7 +119,7 @@
                     @endforeach
                     <form action="{{ route('logout') }}" method="post">
                         @csrf
-                        <button type="submit" class="text-brand-800 underline">Logout</button>
+                        <button type="submit" class="text-brand-800 underline">Keluar</button>
                     </form>
                 </nav>
             </details>

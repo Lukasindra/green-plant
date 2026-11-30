@@ -56,9 +56,9 @@
     @endif
 </section>
 
-<section class="mt-10 rounded-2xl border border-brand-100 bg-brand-50 p-5 sm:p-8">
-    <h2 class="text-xl font-semibold text-brand-900">Pengalaman pelanggan</h2>
-    @if ($testimoni = config('toko.testimoni'))
+@if ($testimoni = array_filter((array) config('toko.testimoni'), fn ($ulasan) => filled($ulasan['kutipan'] ?? null)))
+    <section class="mt-10 rounded-2xl border border-brand-100 bg-brand-50 p-5 sm:p-8">
+        <h2 class="text-xl font-semibold text-brand-900">Pengalaman pelanggan</h2>
         <div class="mt-4 grid gap-4 md:grid-cols-3">
             @foreach ($testimoni as $ulasan)
                 <figure class="rounded-xl bg-white p-5">
@@ -72,8 +72,6 @@
                 </figure>
             @endforeach
         </div>
-    @else
-        <p class="mt-2 text-sm text-gray-700">Sudah menerima pesanan atau menggunakan jasa kami? <a href="{{ route('kontak') }}" class="font-semibold text-brand-800 underline">Bagikan pengalamanmu</a>.</p>
-    @endif
-</section>
+    </section>
+@endif
 @endsection

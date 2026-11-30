@@ -10,6 +10,8 @@
     $adaTransaksi = ! $dibatalkan && ($punyaToken || filled($pesanan->snap_token) || filled($pesanan->midtrans_order_id));
     $menunggu = $punyaToken && request()->boolean('menunggu');
     $clientKey = config('midtrans.client_key');
+    $bisaBukaSnap = $punyaToken && filled($clientKey);
+    $kelasTindakan = 'w-full sm:w-auto data-[utama=true]:bg-brand-700 data-[utama=true]:text-white data-[utama=true]:hover:border-brand-800 data-[utama=true]:hover:bg-brand-800';
     $snapUrl = config('midtrans.is_production')
         ? 'https://app.midtrans.com/snap/snap.js'
         : 'https://app.sandbox.midtrans.com/snap/snap.js';
@@ -23,8 +25,8 @@
 <h1 class="mb-1 text-2xl font-semibold text-brand-900">Pembayaran</h1>
 <p class="mb-5 text-sm text-gray-600">Invoice <strong class="wrap-anywhere">{{ $pesanan->invoice_number ?? $pesanan->kode }}</strong></p>
 
-<div class="grid items-start gap-5 lg:grid-cols-2">
-    <section class="rounded-xl border border-brand-200 bg-white p-5" aria-labelledby="judul-bayar">
+<div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,.8fr)] lg:gap-6">
+    <section class="rounded-xl border border-brand-200 bg-white p-5 lg:p-6" aria-labelledby="judul-bayar">
         <h2 id="judul-bayar" class="text-base font-semibold">Bayar via Midtrans Snap</h2>
         @if ($pesanan->pembayaran_kedaluwarsa_pada && ! $dibatalkan)
             @php
@@ -47,7 +49,7 @@
                 @elseif ($gagal)
                     Transaksi sebelumnya gagal atau kedaluwarsa. Kamu dapat mencoba lagi selama batas pembayaran masih berlaku.
                 @elseif ($menunggu)
-                    Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, gunakan Cek Status sebelum mencoba lagi.
+                    Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, pilih Cek Status Pembayaran.
                 @elseif (! $punyaToken)
                     Buat sesi pembayaran untuk melanjutkan.
                 @else
@@ -56,17 +58,25 @@
             </p>
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-2">
-            @if ($punyaToken && filled($clientKey))
-                <x-button id="tombol-bayar" type="button" class="w-full sm:w-auto">{{ $menunggu ? 'Buka Kembali Midtrans' : 'Bayar Sekarang' }}</x-button>
+        <div class="mt-5 flex flex-wrap gap-2.5">
+            @foreach ($menunggu ? ['status', 'bayar'] : ['bayar', 'status'] as $tindakan)
+                @if ($tindakan === 'bayar' && $bisaBukaSnap)
+                    <x-button id="tombol-bayar" type="button" varian="brand-outline" :class="$kelasTindakan" data-utama="{{ $menunggu ? 'false' : 'true' }}">
+                        {{ $menunggu ? 'Buka Kembali Midtrans' : 'Bayar Sekarang' }}
+                    </x-button>
+                @elseif ($tindakan === 'status' && $adaTransaksi)
+                    <x-button id="cek-status-bayar" :href="route('payment.success', $parameter)" varian="brand-outline"
+                        :class="$kelasTindakan" data-utama="{{ $menunggu || ($punyaToken && ! $bisaBukaSnap) ? 'true' : 'false' }}">
+                        Cek Status Pembayaran
+                    </x-button>
+                @endif
+            @endforeach
+
+            @if ($bisaBukaSnap)
                 <noscript>
                     <style>#tombol-bayar { display: none; }</style>
                     <p class="text-sm text-gray-700">Aktifkan JavaScript untuk membuka jendela Midtrans.</p>
                 </noscript>
-            @endif
-
-            @if ($adaTransaksi)
-                <x-button id="cek-status-bayar" :href="route('payment.success', $parameter)" varian="brand-outline">Cek Status</x-button>
             @endif
 
             @if ($dibatalkan || ($punyaToken && blank($clientKey)))
@@ -78,15 +88,21 @@
             <p class="mt-3 text-sm text-red-800">Jendela pembayaran sedang tidak tersedia. Hubungi toko untuk bantuan.</p>
         @endif
 
-        @unless ($dibatalkan)
-            <form method="POST" action="{{ route('payment.retry', $parameter) }}" class="mt-4 border-t border-gray-200 pt-4">
+        @if ($punyaToken)
+            <details class="mt-5 rounded-lg border border-gray-200 px-4">
+                <summary class="cursor-pointer py-3 text-sm font-medium text-gray-700">Opsi bayar ulang</summary>
+                <form method="POST" action="{{ route('payment.retry', $parameter) }}" class="border-t border-gray-100 py-3">
+                    @csrf
+                    <p class="mb-3 text-sm text-gray-600">Gunakan jika transaksi sebelumnya sudah berakhir. Nomor invoice dan batas pembayaran tetap berlaku.</p>
+                    <x-button varian="outline">Coba Bayar Ulang</x-button>
+                </form>
+            </details>
+        @elseif (! $dibatalkan)
+            <form method="POST" action="{{ route('payment.retry', $parameter) }}" class="mt-4">
                 @csrf
-                <x-button :varian="$punyaToken ? 'outline' : 'primary'">{{ $punyaToken || $gagal ? 'Coba Bayar Ulang' : 'Buat Pembayaran' }}</x-button>
-                @if ($punyaToken)
-                    <p class="mt-2 text-xs text-gray-600">Gunakan jika transaksi sebelumnya sudah berakhir. Invoice dan batas pembayaran tetap berlaku.</p>
-                @endif
+                <x-button>{{ $gagal ? 'Coba Bayar Ulang' : 'Buat Pembayaran' }}</x-button>
             </form>
-        @endunless
+        @endif
 
         <a href="{{ $detail }}" class="mt-4 inline-block text-sm font-medium text-brand-800 underline underline-offset-2">Lihat detail pesanan</a>
 
@@ -95,7 +111,7 @@
         @endif
     </section>
 
-    <section class="rounded-xl border border-gray-200 bg-white p-5">
+    <section class="rounded-xl border border-gray-200 bg-white p-5 lg:p-6">
         <h2 class="mb-3 text-base font-semibold">Ringkasan pesanan</h2>
         <dl class="mb-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
             <dt class="text-gray-600">Kode</dt><dd class="wrap-anywhere">{{ $pesanan->kode }}</dd>
@@ -114,8 +130,8 @@
                 <div class="flex justify-between gap-3"><dt>Subtotal</dt><dd>Rp {{ number_format($pesanan->detail->sum('subtotal'), 0, ',', '.') }}</dd></div>
                 <div class="flex justify-between gap-3"><dt>Ongkir</dt><dd>Rp {{ number_format($pesanan->ongkir, 0, ',', '.') }}</dd></div>
             @endif
-            <div class="flex flex-wrap justify-between gap-x-3 pt-1 text-base font-semibold">
-                <dt>Total Pembayaran</dt><dd class="text-brand-700">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</dd>
+            <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-brand-50 p-3 font-semibold text-brand-900">
+                <dt>Total Pembayaran</dt><dd class="text-lg tabular-nums">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</dd>
             </div>
         </dl>
     </section>
@@ -136,6 +152,7 @@
             const pesan = document.getElementById('pesan-status-bayar');
             const tombol = document.getElementById('tombol-bayar');
             const tautan = document.getElementById('cek-status-bayar');
+            const teksCek = tautan.textContent.trim();
             const mulai = Date.now();
             let konfirmasi = {{ \Illuminate\Support\Js::from($menunggu) }};
             let memeriksa = false;
@@ -144,7 +161,16 @@
             function tulis(judul, teks) {
                 if (label.textContent.trim() !== judul) label.textContent = judul;
                 if (pesan.textContent.trim() !== teks) pesan.textContent = teks;
-                if (tombol && !snapTerbuka) tombol.textContent = konfirmasi ? 'Buka Kembali Midtrans' : 'Bayar Sekarang';
+                if (tombol && !snapTerbuka) {
+                    tombol.textContent = konfirmasi ? 'Buka Kembali Midtrans' : 'Bayar Sekarang';
+                    tombol.dataset.utama = String(!konfirmasi);
+                    tautan.dataset.utama = String(konfirmasi);
+                    if (konfirmasi && tombol.nextElementSibling === tautan) {
+                        const tombolBerfokus = document.activeElement === tombol;
+                        tautan.after(tombol);
+                        if (tombolBerfokus) tombol.focus({ preventScroll: true });
+                    }
+                }
             }
 
             async function cek(manual = false) {
@@ -168,7 +194,7 @@
                     } else if (data.status === 'pending' && token) {
                         konfirmasi = konfirmasi || !data.belum_ada;
                         if (konfirmasi) {
-                            tulis('Menunggu konfirmasi', 'Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, gunakan Cek Status sebelum mencoba lagi.');
+                            tulis('Menunggu konfirmasi', 'Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, pilih Cek Status Pembayaran.');
                         } else if (manual) {
                             tulis('Menunggu pembayaran', 'Midtrans belum menerima transaksi. Gunakan Bayar Sekarang untuk melanjutkan.');
                         }
@@ -180,7 +206,7 @@
                 } finally {
                     memeriksa = false;
                     tautan.removeAttribute('aria-busy');
-                    tautan.textContent = 'Cek Status';
+                    tautan.textContent = teksCek;
                 }
             }
 
@@ -214,7 +240,7 @@
                             onPending() {
                                 tutupSnap();
                                 konfirmasi = true;
-                                tulis('Menunggu konfirmasi', 'Ikuti instruksi Midtrans. Jika sudah membayar, gunakan Cek Status.');
+                                tulis('Menunggu konfirmasi', 'Ikuti instruksi Midtrans. Jika sudah membayar, pilih Cek Status Pembayaran.');
                                 cek();
                             },
                             onError() {

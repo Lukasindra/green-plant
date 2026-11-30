@@ -15,6 +15,9 @@
             <p class="mt-3 text-sm leading-relaxed text-gray-600">{{ $produk->deskripsi }}</p>
         @endif
 
+        <x-tombol-favorit :produk="$produk" :aktif="in_array($produk->getKey(), $favoritProdukIds, true)"
+            :dengan-label="true" class="mt-4 w-fit" />
+
         @if ($produk->stok > 0)
             <p class="mt-3 inline-flex rounded-full bg-lime-50 px-3 py-1 text-xs font-medium text-lime-700">Tersisa {{ number_format($produk->stok) }}</p>
         @else

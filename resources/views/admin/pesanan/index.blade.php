@@ -94,7 +94,7 @@
                                     </dd>
                                 </div>
                             </dl>
-                            <x-button :href="route($ruteDetail, $item)" varian="brand-outline" ukuran="sm"
+                            <x-button :href="route($ruteDetail, ['pesanan' => $item, ...\App\Support\DaftarPesanan::konteksAdmin(request(), 'pesanan')])" varian="brand-outline" ukuran="sm"
                                 class="min-h-9 w-full sm:w-auto" aria-label="Lihat detail {{ $item->kode }}">Lihat detail</x-button>
                         </li>
                     @endforeach
@@ -140,7 +140,7 @@
                                     <td class="whitespace-nowrap px-3 py-3.5 text-right font-medium text-gray-800">Rp {{ number_format($item->total_bayar, 0, ',', '.') }}</td>
                                     <td class="px-5 py-3.5">
                                         <div class="flex items-center justify-end gap-3">
-                                            <a href="{{ route($ruteDetail, $item) }}" class="font-medium text-brand-800 hover:text-brand-900">Detail</a>
+                                            <a href="{{ route($ruteDetail, ['pesanan' => $item, ...\App\Support\DaftarPesanan::konteksAdmin(request(), 'pesanan')]) }}" class="font-medium text-brand-800 hover:text-brand-900">Detail</a>
                                         </div>
                                     </td>
                                 </tr>

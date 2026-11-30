@@ -26,10 +26,20 @@
                 <p class="text-xs text-gray-500">Berlaku untuk pesanan produk checkout. Saat ini: <strong>{{ $formatUang($ongkir) }}</strong></p>
                 <div>
                     <label for="ongkir" class="mb-1 block text-sm font-medium text-gray-700">Ongkir per pesanan</label>
-                    <input type="number" id="ongkir" name="ongkir" min="0" step="500" required
+                    <input type="number" id="ongkir" name="ongkir" min="0" step="1" required
                         value="{{ old('ongkir', $ongkir) }}"
                         class="w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
                     @error('ongkir') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+            </fieldset>
+
+            <fieldset class="space-y-3">
+                <legend class="text-sm font-semibold text-gray-900">Layanan Pelanggan</legend>
+                <x-input nama="email_kontak" label="Email bantuan" tipe="email" maxlength="254"
+                    :value="old('email_kontak', $email_kontak)" bantuan="Ditampilkan di halaman Kontak pelanggan." />
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <x-input nama="jam_buka_jasa" label="Jam buka jasa (WIB)" tipe="time" wajib :value="old('jam_buka_jasa', $jamOperasional['buka'])" />
+                    <x-input nama="jam_tutup_jasa" label="Jam tutup jasa (WIB)" tipe="time" wajib :value="old('jam_tutup_jasa', $jamOperasional['tutup'])" />
                 </div>
             </fieldset>
 

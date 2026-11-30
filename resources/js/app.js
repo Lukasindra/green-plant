@@ -5,8 +5,32 @@ const formJasa = document.querySelector('[data-pemesanan-jasa]');
 
 if (formJasa) {
     pasangEstimasiJasa(formJasa);
-    pasangPilihanJam(formJasa);
 }
+
+document.querySelectorAll('[data-pemilih-jadwal]').forEach(pasangPilihanJam);
+
+document.querySelectorAll('[data-peran-pengguna]').forEach((peran) => {
+    const panelUsername = peran.form.querySelector('[data-username-kurir]');
+    const username = panelUsername.querySelector('input');
+    function aturUsername() {
+        const kurir = peran.value === 'kurir';
+        panelUsername.hidden = !kurir;
+        username.disabled = !kurir;
+    }
+    peran.addEventListener('change', aturUsername);
+    aturUsername();
+});
+
+document.querySelectorAll('[data-lihat-sandi]').forEach((tombol) => {
+    const kolom = document.getElementById(tombol.getAttribute('aria-controls'));
+    tombol.hidden = false;
+    tombol.addEventListener('click', () => {
+        const tampil = kolom.type === 'password';
+        kolom.type = tampil ? 'text' : 'password';
+        tombol.setAttribute('aria-pressed', String(tampil));
+        tombol.textContent = tampil ? 'Sembunyikan' : 'Lihat';
+    });
+});
 
 function pasangEstimasiJasa(form) {
     const jumlah = form.elements.qty;
@@ -108,5 +132,6 @@ function pasangPilihanJam(form) {
         inputJadwal.value = pilihanJam.value;
     });
     tombolMode.addEventListener('click', () => tampilkanMode(panelManual.hidden));
-    tampilkanMode(form.dataset.jadwalBermasalah === 'true');
+    tampilkanMode(form.dataset.jadwalBermasalah === 'true'
+        || (inputJadwal.value !== '' && inputJadwal.value < inputJadwal.min));
 }

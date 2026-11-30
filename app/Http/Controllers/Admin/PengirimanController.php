@@ -25,7 +25,7 @@ class PengirimanController extends Controller
         $punyaKolomStatus = Schema::hasColumn('pesanan_produk', 'status_pesanan');
 
         $query = PesananProduk::query()
-            ->with(['customer.akun', 'detail', 'kurir'])
+            ->with(['customer.akun', 'detail', 'kurir.akun'])
             ->where('status_pembayaran', 'paid')
             ->orderByDesc('id');
 
@@ -51,7 +51,7 @@ class PengirimanController extends Controller
 
         return view('admin.pengiriman.index', [
             'pesanan' => $query->paginate(15)->withQueryString(),
-            'daftarKurir' => Karyawan::query()
+            'daftarKurir' => Karyawan::query()->with('akun')
                 ->whereHas('akun', fn ($akun) => $akun->where('role', 'kurir'))
                 ->orderBy('username')
                 ->get(),

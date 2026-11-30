@@ -4,10 +4,10 @@
 
 @section('isi')
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-    <h1 class="text-xl font-semibold">Pesanan {{ $pesanan->kode }}</h1>
+    <h1 class="text-2xl font-semibold text-brand-900">Pesanan {{ $pesanan->kode }}</h1>
     <div class="flex items-center gap-3">
-        <a href="{{ route('pesanan.invoice', $pesanan) }}" class="text-sm text-brand-700 hover:underline">Invoice</a>
         <a href="{{ route('pesanan.index') }}" class="text-sm text-brand-700 hover:underline">&larr; Semua pesanan</a>
+        <x-button varian="outline" :href="route('pesanan.invoice', $pesanan)">Cetak Invoice</x-button>
     </div>
 </div>
 
@@ -25,7 +25,7 @@
             <dt class="text-gray-500">Pembayaran</dt><dd><x-status-badge :nilai="$pesanan->status_pembayaran" /></dd>
             <dt class="text-gray-500">Status</dt><dd><x-status-badge :nilai="$pesanan->status_pesanan" /></dd>
             <dt class="text-gray-500">Invoice</dt><dd>{{ $pesanan->invoice_number ?? $pesanan->kode }}</dd>
-            <dt class="text-gray-500">Alamat</dt><dd>{{ $pesanan->alamat_pengiriman }}</dd>
+            <dt class="text-gray-500">Alamat</dt><dd class="whitespace-pre-line wrap-anywhere">{{ $pesanan->alamat_pengiriman }}</dd>
         </dl>
 
         <ul class="divide-y divide-gray-100 border-t border-gray-200 text-sm">

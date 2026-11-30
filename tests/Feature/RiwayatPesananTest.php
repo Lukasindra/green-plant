@@ -86,7 +86,7 @@ class RiwayatPesananTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 1'])
+            ->kirimCheckoutProduk('Jl. Melati 1')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -108,7 +108,7 @@ class RiwayatPesananTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 2'])
+            ->kirimCheckoutProduk('Jl. Melati 2')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -128,7 +128,7 @@ class RiwayatPesananTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 3'])
+            ->kirimCheckoutProduk('Jl. Melati 3')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -153,7 +153,7 @@ class RiwayatPesananTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 2]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 4'])
+            ->kirimCheckoutProduk('Jl. Melati 4')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -188,7 +188,7 @@ class RiwayatPesananTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Melati 4'])
+            ->kirimCheckoutProduk('Jl. Melati 4')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();

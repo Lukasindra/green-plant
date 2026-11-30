@@ -78,6 +78,7 @@ Route::delete('/admin/kategori/{kategori}', [AdminKategoriController::class, 'de
 Route::get('/admin/pesanan', [AdminPesananController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.index');
 Route::get('/admin/pesanan/produk/{pesanan}', [AdminPesananController::class, 'showProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.show');
 Route::get('/admin/pesanan/jasa/{pesanan}', [AdminPesananController::class, 'showJasa'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.jasa.show');
+Route::get('/admin/pesanan/jasa/{pesanan}/slot', [AdminPesananController::class, 'slotJasa'])->middleware(['auth', 'role:admin', 'throttle:60,1'])->name('admin.pesanan.jasa.slot');
 Route::get('/admin/pesanan/produk/{pesanan}/invoice', [AdminPesananController::class, 'invoiceProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.invoice');
 Route::get('/admin/pesanan/jasa/{pesanan}/invoice', [AdminPesananController::class, 'invoiceJasa'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.jasa.invoice');
 Route::post('/admin/pesanan/produk/{pesanan}/aksi', [AdminPesananController::class, 'aksiProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.aksi');

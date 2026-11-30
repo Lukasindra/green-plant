@@ -3,7 +3,7 @@
 @section('judul', 'Reset Password')
 
 @section('isi')
-<h2 class="text-2xl font-semibold">Reset Password</h2>
+<h1 class="text-2xl font-semibold">Atur Ulang Kata Sandi</h1>
 <p class="mt-1 text-sm text-gray-500">Buat password baru untuk akun Anda.</p>
 
 <form method="POST" action="{{ route('password.update') }}" class="mt-6 space-y-3">

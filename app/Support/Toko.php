@@ -5,45 +5,42 @@ namespace App\Support;
 use App\Models\Pengaturan;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Membaca pengaturan toko yang diisi admin (tabel `pengaturan`),
- * dengan cadangan ke config/toko.php bila tabel/isinya belum ada.
- * Pembayaran diproses Midtrans, jadi rekening/e-wallet toko tidak lagi dipakai.
- */
 class Toko
 {
-    private const KUNCI = ['ongkir'];
+    /** @param list<string> $kunci */
+    public static function pengaturan(array $kunci): array
+    {
+        $tersimpan = self::tersimpan($kunci);
+        $hasil = [];
+        foreach ($kunci as $nama) {
+            $hasil[$nama] = config('toko.' . $nama);
+            if (array_key_exists($nama, $tersimpan)) {
+                $nilai = json_decode((string) $tersimpan[$nama], true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $hasil[$nama] = $nilai;
+                }
+            }
+        }
 
-    private static function tersimpan(): array
+        return $hasil;
+    }
+
+    public static function ongkir(): int
+    {
+        return max(0, (int) self::pengaturan(['ongkir'])['ongkir']);
+    }
+
+    /** @param list<string> $kunci */
+    private static function tersimpan(array $kunci): array
     {
         try {
             if (! Schema::hasTable('pengaturan')) {
                 return [];
             }
 
-            return Pengaturan::query()->whereIn('kunci', self::KUNCI)->pluck('nilai', 'kunci')->all();
+            return Pengaturan::query()->whereIn('kunci', $kunci)->pluck('nilai', 'kunci')->all();
         } catch (\Throwable) {
             return [];
         }
-    }
-
-    private static function baca(string $kunci, mixed $bawaan): mixed
-    {
-        $semua = self::tersimpan();
-
-        if (array_key_exists($kunci, $semua)) {
-            $nilai = json_decode((string) $semua[$kunci], true);
-
-            if ($nilai !== null) {
-                return $nilai;   // 0 (ongkir gratis) tetap dianggap nilai sah
-            }
-        }
-
-        return $bawaan;
-    }
-
-    public static function ongkir(): int
-    {
-        return max(0, (int) self::baca('ongkir', config('toko.ongkir', 0)));
     }
 }

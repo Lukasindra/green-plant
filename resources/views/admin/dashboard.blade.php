@@ -77,12 +77,12 @@
             @endif
 
             @if ($stokRendah->isNotEmpty())
-                <a href="{{ route('admin.produk.index') }}"
+                <a href="{{ route('admin.produk.index', ['stok' => 'rendah']) }}"
                     class="flex items-center gap-4 rounded-xl border border-red-200 bg-red-50 p-5 shadow-sm transition hover:bg-red-100">
                     <span class="rounded-lg bg-red-100 p-3 text-red-700" aria-hidden="true"><x-sidebar-ikon nama="peringatan" class="h-6 w-6" /></span>
                     <span class="min-w-0">
                         <span class="block font-semibold text-red-900">
-                            {{ $stokRendah->count() }} produk stok rendah ({{ number_format($stokRendah->min('stok')) }} tersisa)
+                            {{ $jumlahStokRendah }} produk stok rendah atau habis
                         </span>
                         <span class="mt-0.5 block truncate text-xs text-red-700">
                             {{ $stokRendah->pluck('nama')->implode(', ') }} &mdash; kelola stok &rarr;
@@ -188,6 +188,21 @@
                         Nilai ditampilkan per bulan.
                     @endif
                 </p>
+                <details class="mt-3 border-t border-gray-200 pt-3">
+                    <summary class="cursor-pointer text-sm font-medium text-brand-800">Lihat nilai per periode</summary>
+                    <div class="mt-2 max-h-64 overflow-auto">
+                        <table class="w-full text-sm">
+                            <thead class="sticky top-0 bg-gray-50 text-gray-600">
+                                <tr><th scope="col" class="p-2 text-left">Periode</th><th scope="col" class="p-2 text-right">Penjualan</th></tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                @foreach ($salesChart as $titik)
+                                    <tr><th scope="row" class="p-2 text-left font-medium">{{ $titik['label'] }}</th><td class="p-2 text-right tabular-nums">Rp {{ number_format($titik['nilai'], 0, ',', '.') }}</td></tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </details>
             </div>
         </x-card>
     </section>

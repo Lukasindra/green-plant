@@ -87,7 +87,7 @@ class ReservasiStokTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Mawar 1'])
+            ->kirimCheckoutProduk('Jl. Mawar 1')
             ->assertRedirect();
 
         $this->assertDatabaseHas('reservasi_stok', [
@@ -107,12 +107,12 @@ class ReservasiStokTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($pembeliA)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. A'])
+            ->kirimCheckoutProduk('Jl. A')
             ->assertRedirect();
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($pembeliB)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. B'])
+            ->kirimCheckoutProduk('Jl. B')
             ->assertRedirect(route('keranjang.index'))
             ->assertSessionHas('error');
 
@@ -127,7 +127,7 @@ class ReservasiStokTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 2]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. C'])
+            ->kirimCheckoutProduk('Jl. C')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -148,7 +148,7 @@ class ReservasiStokTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. D'])
+            ->kirimCheckoutProduk('Jl. D')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -181,7 +181,7 @@ class ReservasiStokTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. E'])
+            ->kirimCheckoutProduk('Jl. E')
             ->assertRedirect();
 
         $this->assertSame(1, PesananProduk::query()->count());

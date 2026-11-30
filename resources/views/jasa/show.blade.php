@@ -41,39 +41,12 @@
                 </div>
             @else
                 <form method="POST" action="{{ route('jasa.pesan', $jasa) }}" class="mt-4 space-y-4"
-                    data-pemesanan-jasa data-harga="{{ $jasa->harga }}" data-jadwal-url="{{ route('jasa.jadwal', $jasa) }}"
+                    data-pemesanan-jasa data-harga="{{ $jasa->harga }}" data-pemilih-jadwal data-jadwal-url="{{ route('jasa.jadwal', $jasa) }}"
                     data-jadwal-bermasalah="{{ $errors->has('jadwal') ? 'true' : 'false' }}">
                     @csrf
 
                     <x-input nama="qty" label="Jumlah {{ $jasa->satuan }}" tipe="number" required min="1" max="10" value="{{ old('qty', 1) }}" />
-                    <div id="jadwal-manual" data-jadwal-manual>
-                        <x-input nama="jadwal" label="Jadwal pengerjaan (WIB)" tipe="datetime-local" required
-                            min="{{ $batasAwal->format('Y-m-d\TH:i') }}" value="{{ old('jadwal') }}" />
-                    </div>
-                    <div data-pilihan-jam hidden>
-                        <fieldset data-jadwal-tersedia disabled>
-                            <legend class="sr-only">Jadwal pengerjaan jasa</legend>
-                            <div class="grid gap-3 sm:grid-cols-2">
-                                <div>
-                                    <label for="tanggal-jasa" class="mb-1 block text-sm font-medium text-gray-700">Tanggal pengerjaan</label>
-                                    <input id="tanggal-jasa" type="date" min="{{ $batasAwal->toDateString() }}" required
-                                        class="min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm">
-                                </div>
-                                <div>
-                                    <label for="jam-jasa" class="mb-1 block text-sm font-medium text-gray-700">Jam tersedia (WIB)</label>
-                                    <select id="jam-jasa" aria-describedby="status-jam-jasa" required
-                                        class="min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm">
-                                        <option value="">Pilih jam</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <p id="status-jam-jasa" role="status" class="mt-2 text-xs text-gray-600"></p>
-                        </fieldset>
-                        <button type="button" data-ganti-jadwal aria-controls="jadwal-manual" aria-expanded="false"
-                            class="mt-1 inline-flex min-h-9 items-center text-sm font-medium text-brand-800 underline underline-offset-2">
-                            Masukkan jadwal manual
-                        </button>
-                    </div>
+                    <x-pemilih-jadwal :batas-awal="$batasAwal" :jam-operasional="$jamOperasional" />
 
                     <x-textarea nama="alamat_lokasi" label="Alamat lokasi pengerjaan" :baris="2" required>{{ old('alamat_lokasi', $alamat) }}</x-textarea>
 

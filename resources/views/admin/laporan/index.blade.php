@@ -50,6 +50,7 @@
                 </select>
             </div>
             <x-button>Terapkan</x-button>
+            <x-button varian="brand-outline" :href="route('admin.laporan.index', compact('awal', 'akhir', 'mode') + ['format' => 'csv'])">Ekspor CSV</x-button>
         </form>
 
         <p class="text-sm text-gray-600">

@@ -4,66 +4,51 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
+use App\Services\JadwalJasa;
+use App\Support\Toko;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
-/**
- * Pengaturan toko. Pembayaran kini diproses Midtrans Snap, sehingga
- * yang masih bisa diatur admin hanya ongkir.
- */
 class PengaturanController extends Controller
 {
-    private const KUNCI = ['ongkir'];
-
-    public function index(Request $request): View
+    public function index(JadwalJasa $jadwal): View
     {
-        return view('admin.pengaturan.index', $this->data());
+        return view('admin.pengaturan.index', [
+            ...Toko::pengaturan(['ongkir', 'email_kontak']),
+            'jamOperasional' => $jadwal->jamOperasional(),
+        ]);
     }
 
-    public function simpan(Request $request): \Illuminate\Http\RedirectResponse
+    public function simpan(Request $request): RedirectResponse
     {
         if (! Schema::hasTable('pengaturan')) {
             return redirect()
                 ->route('admin.pengaturan.index')
-                ->with('error', 'Tabel pengaturan belum tersedia. Buat tabel "pengaturan" (kunci, nilai) di database.');
+                ->with('error', 'Pengaturan belum dapat disimpan. Hubungi pengelola aplikasi.');
         }
 
         $data = $request->validate([
             'ongkir' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'email_kontak' => ['nullable', 'email', 'max:254'],
+            'jam_buka_jasa' => ['required_with:jam_tutup_jasa', 'date_format:H:i'],
+            'jam_tutup_jasa' => ['required_with:jam_buka_jasa', 'date_format:H:i', 'after:jam_buka_jasa'],
         ], [
             'ongkir.required' => 'Ongkir wajib diisi.',
-            'ongkir.integer'  => 'Ongkir harus berupa angka.',
-            'ongkir.min'      => 'Ongkir tidak boleh minus.',
+            'ongkir.integer' => 'Ongkir harus berupa angka.',
+            'ongkir.min' => 'Ongkir tidak boleh minus.',
+            'email_kontak.email' => 'Masukkan alamat email bantuan yang valid.',
+            'jam_tutup_jasa.after' => 'Jam tutup harus setelah jam buka pada hari yang sama.',
         ]);
 
-        Pengaturan::updateOrCreate(['kunci' => 'ongkir'], ['nilai' => json_encode($data['ongkir'])]);
+        DB::transaction(function () use ($data): void {
+            foreach ($data as $kunci => $nilai) {
+                Pengaturan::updateOrCreate(['kunci' => $kunci], ['nilai' => json_encode($nilai, JSON_THROW_ON_ERROR)]);
+            }
+        });
 
-        return redirect()
-            ->route('admin.pengaturan.index')
-            ->with('status', 'Pengaturan toko disimpan.');
-    }
-
-    private function data(): array
-    {
-        // Baca dari tabel pengaturan bila ada, fallback ke config/toko.php
-        $tersimpan = Schema::hasTable('pengaturan')
-            ? Pengaturan::query()->whereIn('kunci', self::KUNCI)->pluck('nilai', 'kunci')
-            : collect();
-
-        $ongkir = $this->bacaTersimpan($tersimpan, 'ongkir', config('toko.ongkir', 0));
-
-        return compact('ongkir');
-    }
-
-    private function bacaTersimpan($tersimpan, string $kunci, mixed $bawaan): mixed
-    {
-        if ($tersimpan->has($kunci)) {
-            $nilai = json_decode($tersimpan->get($kunci), true);
-
-            return $nilai ?? $bawaan;   // ongkir 0 (gratis) tetap sah
-        }
-
-        return $bawaan;
+        return redirect()->route('admin.pengaturan.index')->with('status', 'Pengaturan toko disimpan.');
     }
 }

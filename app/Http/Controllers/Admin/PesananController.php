@@ -12,6 +12,7 @@ use App\Support\CatatanPesanan;
 use App\Support\DaftarPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianPesanan;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -69,7 +70,28 @@ class PesananController extends Controller
             'pesanan' => $pesanan,
             'tipe' => 'jasa',
             'transaksi' => $this->transaksi($pesanan),
+            'batasAwal' => now(JadwalJasa::ZONA)->startOfMinute(),
+            'jamOperasional' => app(JadwalJasa::class)->jamOperasional(),
         ]);
+    }
+
+    public function slotJasa(Request $request, PesananJasa $pesanan, JadwalJasa $jadwal): JsonResponse
+    {
+        $data = $request->validate(['tanggal' => ['required', 'date_format:Y-m-d']]);
+        $jam = $jadwal->slotTersedia(
+            $this->jenisJasaPesanan($pesanan),
+            $data['tanggal'],
+            now(JadwalJasa::ZONA)->startOfMinute(),
+            $pesanan->id,
+        );
+
+        return response()->json(['jam' => $jam])->header('Cache-Control', 'no-store');
+    }
+
+    /** @return list<int> */
+    private function jenisJasaPesanan(PesananJasa $pesanan): array
+    {
+        return $pesanan->detail()->whereNotNull('jasa_id')->pluck('jasa_id')->map(fn ($id): int => (int) $id)->all();
     }
 
     private function transaksi(PesananProduk|PesananJasa $pesanan): \Illuminate\Support\Collection
@@ -274,7 +296,7 @@ class PesananController extends Controller
             return null;
         }
 
-        $jasaIds = $pesanan->detail()->whereNotNull('jasa_id')->pluck('jasa_id')->all();
+        $jasaIds = $this->jenisJasaPesanan($pesanan);
         $pesanan->jadwal_pengerjaan = app(JadwalJasa::class)->pastikanTersedia($jadwal, $jasaIds, $pesanan->id);
 
         $pesanan->status_pesanan = 'dijadwalkan';
@@ -319,7 +341,10 @@ class PesananController extends Controller
         // Form halaman detail mengirim dari=detail: kembali ke detail
         if ($request->input('dari') === 'detail') {
             return redirect()
-                ->route('admin.pesanan.'.($tipe === 'jasa' ? 'jasa' : 'produk').'.show', $pesanan)
+                ->route('admin.pesanan.'.($tipe === 'jasa' ? 'jasa' : 'produk').'.show', [
+                    'pesanan' => $pesanan,
+                    ...DaftarPesanan::konteksAdmin($request),
+                ])
                 ->with($header, $pesan);
         }
 

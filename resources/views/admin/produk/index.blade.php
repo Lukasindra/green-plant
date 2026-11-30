@@ -13,8 +13,13 @@
     <x-panel>
         @if ($produk->isEmpty())
             <div class="px-6 py-14 text-center">
-                <p class="font-semibold text-gray-800">Tidak ada produk yang cocok dengan filter.</p>
-                <a href="{{ route('admin.produk.create') }}" class="mt-3 inline-flex text-sm font-semibold text-brand-800 hover:text-brand-900">Tambah produk pertama</a>
+                @if ($kata !== '' || $kategoriAktif || $stok)
+                    <p class="font-semibold text-gray-800">Tidak ada produk yang cocok dengan filter.</p>
+                    <x-button varian="outline" :href="route('admin.produk.index')" class="mt-3">Reset Filter</x-button>
+                @else
+                    <p class="font-semibold text-gray-800">Belum ada produk.</p>
+                    <x-button :href="route('admin.produk.create')" class="mt-3">Tambah Produk</x-button>
+                @endif
             </div>
         @else
             <div class="overflow-x-auto">
@@ -44,7 +49,12 @@
                                 </td>
                                 <td class="px-3 py-3 text-gray-600">{{ $item->kategori?->nama ?? 'Tanpa kategori' }}</td>
                                 <td class="px-3 py-3 text-right text-gray-700">Rp {{ number_format($item->harga, 0, ',', '.') }}</td>
-                                <td class="px-3 py-3 text-right text-gray-700">{{ number_format($item->stok) }}</td>
+                                <td class="px-3 py-3 text-right text-gray-700">
+                                    <span class="tabular-nums">{{ number_format($item->stok) }}</span>
+                                    @if ($item->stok <= \App\Models\Produk::BATAS_STOK_RENDAH)
+                                        <span class="mt-1 block whitespace-nowrap text-xs font-semibold {{ $item->stok === 0 ? 'text-red-700' : 'text-amber-800' }}">{{ $item->stok === 0 ? 'Habis' : 'Stok rendah' }}</span>
+                                    @endif
+                                </td>
                                 <td class="px-5 py-3">
                                     <div class="flex items-center justify-end gap-3">
                                         <a href="{{ route('admin.produk.edit', $item) }}" class="font-medium text-brand-800 hover:text-brand-900">Edit</a>

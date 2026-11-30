@@ -93,9 +93,7 @@ class CheckoutMidtransTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 2]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), [
-                'alamat_pengiriman' => 'Jl. Mawar No. 10, Jakarta Selatan',
-            ])
+            ->kirimCheckoutProduk('Jl. Mawar No. 10, Jakarta Selatan')
             ->assertRedirect();
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -112,6 +110,12 @@ class CheckoutMidtransTest extends TestCase
 
         // Stok BELUM berkurang saat checkout (baru berkurang setelah pembayaran berhasil dikonfirmasi)
         $this->assertSame(10, (int) DB::table('produk')->where('id', $produk)->value('stok'));
+
+        $this->get(route('pesanan.index'))
+            ->assertOk()
+            ->assertSee($pesanan->kode)
+            ->assertSee('Lanjut Bayar')
+            ->assertSee(route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan]));
     }
 
     public function test_payment_show_renders_snap_page_for_order_owner(): void
@@ -274,6 +278,7 @@ class CheckoutMidtransTest extends TestCase
 
     public function test_payment_show_with_menunggu_does_not_auto_open_snap(): void
     {
+        config(['midtrans.client_key' => 'test-client']);
         [$customer, $akun] = $this->buatCustomer('Putri Amelia');
         $id = $this->buatPesananProduk($customer, 'PSN-P-915', 50000, [
             'invoice_number' => 'INV-20261123-PA01',
@@ -289,6 +294,7 @@ class CheckoutMidtransTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('Pembayaran belum dikonfirmasi Midtrans')
+            ->assertSeeInOrder(['id="cek-status-bayar"', 'id="tombol-bayar"'], false)
             ->getContent();
 
         $this->assertStringNotContainsString('bukaSnap();   // popup langsung terbuka', $html);
@@ -311,9 +317,7 @@ class CheckoutMidtransTest extends TestCase
 
         $this->withSession(['cart' => [$produk => 1]])
             ->actingAs($akun)
-            ->post(route('checkout.store'), [
-                'alamat_pengiriman' => 'Jl. Kenanga No. 1',
-            ])
+            ->kirimCheckoutProduk('Jl. Kenanga No. 1')
             ->assertRedirect(route('payment.show', ['tipe' => 'produk', 'pesanan' => 1]))
             ->assertSessionHas('error', 'Kredensial Midtrans belum diisi.');
 

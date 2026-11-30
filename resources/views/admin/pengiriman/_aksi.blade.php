@@ -14,7 +14,7 @@
                 class="min-h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 text-sm aria-invalid:border-red-600">
                 <option value="">Tanpa kurir</option>
                 @foreach ($daftarKurir as $kurir)
-                    <option value="{{ $kurir->id }}" @selected($pilihanKurir == $kurir->id)>{{ $kurir->username }}</option>
+                    <option value="{{ $kurir->id }}" @selected($pilihanKurir == $kurir->id)>{{ $kurir->akun?->nama ? $kurir->akun->nama . ' (' . $kurir->username . ')' : $kurir->username }}</option>
                 @endforeach
             </select>
             <x-button type="submit" ukuran="sm" class="min-h-9">Tandai Dikirim</x-button>

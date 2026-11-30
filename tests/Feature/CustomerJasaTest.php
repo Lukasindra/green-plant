@@ -191,6 +191,28 @@ class CustomerJasaTest extends TestCase
         $this->assertDatabaseCount('pesanan_jasa', 0);
     }
 
+    public function test_slot_dan_pemesanan_mematuhi_jam_layanan(): void
+    {
+        config(['toko.jam_buka_jasa' => '09:00', 'toko.jam_tutup_jasa' => '11:00', 'toko.durasi_jasa_menit' => 60]);
+        $customer = $this->createAccount('Bu Sinta', 'customer');
+        $jasa = $this->buatJasa();
+        $tanggal = now('Asia/Jakarta')->addDay()->toDateString();
+        $this->actingAs($customer)->getJson(route('jasa.jadwal', ['jasa' => $jasa, 'tanggal' => $tanggal]))
+            ->assertOk()
+            ->assertExactJson(['jam' => ["{$tanggal}T09:00", "{$tanggal}T09:30", "{$tanggal}T10:00"]]);
+
+        $data = ['qty' => 1, 'alamat_lokasi' => 'Jl. Melati No. 12, Depok'];
+        foreach (['08:59', '10:01'] as $jam) {
+            $this->post(route('jasa.pesan', $jasa), $data + ['jadwal' => "{$tanggal}T{$jam}"])
+                ->assertSessionHasErrors('jadwal');
+        }
+        $this->assertDatabaseCount('pesanan_jasa', 0);
+
+        $this->post(route('jasa.pesan', $jasa), $data + ['jadwal' => "{$tanggal}T10:00"])
+            ->assertRedirectContains('pembayaran/');
+        $this->assertDatabaseCount('pesanan_jasa', 1);
+    }
+
     public function test_customer_melihat_pesanan_jasanya_sendiri(): void
     {
         $customer = $this->createAccount('Bu Sinta', 'customer');

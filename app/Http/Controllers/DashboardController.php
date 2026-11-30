@@ -127,6 +127,7 @@ class DashboardController extends Controller
         // Kartu tindakan: pembayaran yang gagal dikonfirmasi Midtrans dan produk dengan stok rendah
         $pembayaranGagal = $this->hitungPembayaranGagal();
         $stokRendah = $this->produkStokRendah();
+        $jumlahStokRendah = $stokRendah->isEmpty() ? 0 : Produk::query()->where('stok', '<=', Produk::BATAS_STOK_RENDAH)->count();
 
         return view('admin.dashboard', [
             'jumlahPesanan' => PesananProduk::count() + PesananJasa::count(),
@@ -139,6 +140,7 @@ class DashboardController extends Controller
             'puncakNilai' => $puncakNilai,
             'pembayaranGagal' => $pembayaranGagal,
             'stokRendah' => $stokRendah,
+            'jumlahStokRendah' => $jumlahStokRendah,
             'periodeAktif' => $periode,
             'periodeGrafik' => self::PERIODE_GRAFIK,
             'keteranganPeriode' => self::KETERANGAN_PERIODE[$periode],
@@ -167,7 +169,7 @@ class DashboardController extends Controller
         }
 
         return Produk::query()
-            ->where('stok', '<=', 5)
+            ->where('stok', '<=', Produk::BATAS_STOK_RENDAH)
             ->orderBy('stok')
             ->limit(5)
             ->get(['id', 'nama', 'stok']);

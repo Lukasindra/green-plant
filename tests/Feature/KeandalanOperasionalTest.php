@@ -284,7 +284,7 @@ class KeandalanOperasionalTest extends TestCase
         $pelanggan = Akun::where('role', 'customer')->firstOrFail();
         $produk = Produk::firstOrFail();
         $this->actingAs($pelanggan)->withSession(['cart' => [$produk->id => 1]])
-            ->post(route('checkout.store'), ['alamat_pengiriman' => 'Jl. Contoh No. 5'])
+            ->kirimCheckoutProduk('Jl. Contoh No. 5')
             ->assertRedirect();
 
         return [$pelanggan, PesananProduk::firstOrFail(), $produk];

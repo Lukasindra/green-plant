@@ -26,8 +26,13 @@ class ProdukController extends Controller
         $query = $this->terapkanPencarian(Produk::query()->with('kategori'), $kata);
         $query->when($kategoriAktif > 0, fn ($query) => $query->where('kategori_id', $kategoriAktif));
 
-        $stok = in_array($request->query('stok'), ['tersedia', 'habis'], true) ? $request->query('stok') : null;
-        $query->when($stok, fn ($query) => $query->where('stok', $stok === 'habis' ? '=' : '>', 0));
+        $stok = in_array($request->query('stok'), ['tersedia', 'habis', 'rendah'], true) ? $request->query('stok') : null;
+        match ($stok) {
+            'tersedia' => $query->where('stok', '>', 0),
+            'habis' => $query->where('stok', 0),
+            'rendah' => $query->where('stok', '<=', Produk::BATAS_STOK_RENDAH),
+            default => null,
+        };
 
         return view('admin.produk.index', [
             'produk' => $query->orderByDesc('id')->paginate(15)->withQueryString(),

@@ -16,6 +16,7 @@
             <select id="stok" name="stok" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
                 <option value="">Semua stok</option>
                 <option value="tersedia" @selected($stok === 'tersedia')>Tersedia</option>
+                <option value="rendah" @selected($stok === 'rendah')>Stok rendah dan habis</option>
                 <option value="habis" @selected($stok === 'habis')>Habis</option>
             </select>
         </div>

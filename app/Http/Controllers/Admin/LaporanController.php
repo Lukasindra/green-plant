@@ -8,10 +8,11 @@ use App\Models\PesananProduk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LaporanController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|StreamedResponse
     {
         $mode = $request->query('mode') === 'masuk' ? 'masuk' : 'pembayaran';
         $awal = $this->tanggalValid($request->input('awal')) ?? now('Asia/Jakarta')->startOfMonth()->toDateString();
@@ -40,6 +41,18 @@ class LaporanController extends Controller
                     'total_nilai' => $nilaiProduk + $nilaiJasa,
                 ];
             });
+
+        if ($request->query('format') === 'csv') {
+            return response()->streamDownload(function () use ($baris): void {
+                $file = fopen('php://output', 'wb');
+                fwrite($file, "\xEF\xBB\xBF");
+                fputcsv($file, ['Tanggal', 'Pesanan Produk', 'Nilai Produk', 'Pesanan Jasa', 'Nilai Jasa', 'Total Nilai'], escape: '');
+                foreach ($baris as $item) {
+                    fputcsv($file, (array) $item, escape: '');
+                }
+                fclose($file);
+            }, "laporan-{$mode}-{$awal}-{$akhir}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
 
         $total = (object) [
             'jumlah_produk' => $baris->sum('jumlah_produk'),

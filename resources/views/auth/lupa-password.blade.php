@@ -3,7 +3,7 @@
 @section('judul', 'Lupa Password')
 
 @section('isi')
-<h2 class="text-2xl font-semibold">Lupa Password</h2>
+<h1 class="text-2xl font-semibold">Lupa Kata Sandi</h1>
 <p class="mt-1 text-sm text-gray-500">Masukkan email akun Anda untuk menerima tautan reset.</p>
 
 @if (session('status'))

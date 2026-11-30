@@ -89,6 +89,26 @@ class AdminPengaturanTest extends TestCase
             ->assertSessionHasErrors('ongkir');
     }
 
+    public function test_kontak_dan_jam_layanan_menggunakan_pengaturan_admin(): void
+    {
+        $data = [
+            'ongkir' => 18000,
+            'email_kontak' => 'bantuan@example.test',
+            'jam_buka_jasa' => '09:30',
+            'jam_tutup_jasa' => '16:00',
+        ];
+        $this->actingAs($this->createAccount('Admin Green Plant', 'admin'))
+            ->put(route('admin.pengaturan.simpan'), $data)
+            ->assertRedirect(route('admin.pengaturan.index'))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['buka' => '09:30', 'tutup' => '16:00'], app(\App\Services\JadwalJasa::class)->jamOperasional());
+        $this->get(route('kontak'))->assertOk()->assertSee('mailto:bantuan@example.test');
+
+        $this->put(route('admin.pengaturan.simpan'), array_replace($data, ['jam_tutup_jasa' => '09:00']))
+            ->assertSessionHasErrors('jam_tutup_jasa');
+        $this->assertSame('16:00', app(\App\Services\JadwalJasa::class)->jamOperasional()['tutup']);
+    }
+
     private function createAccount(string $name, string $role): Akun
     {
         $akunId = DB::table('akun')->insertGetId([
