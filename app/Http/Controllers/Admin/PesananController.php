@@ -103,7 +103,7 @@ class PesananController extends Controller
             }
 
             $hasil = $hasil->merge(
-                $query->orderByDesc('id')->limit(50)->get()
+                $query->orderByDesc('id')->get()
             );
         }
 

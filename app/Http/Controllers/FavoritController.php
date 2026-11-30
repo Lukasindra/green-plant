@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Produk;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -11,7 +12,10 @@ class FavoritController extends Controller
 {
     public function index(): View
     {
-        $produk = Auth::user()->favoritProduk()
+        /** @var Akun $akun */
+        $akun = Auth::user();
+
+        $produk = $akun->favoritProduk()
             ->with('kategori')
             ->orderBy('produk_favorit.created_at', 'desc')
             ->orderBy('produk.id', 'desc')
@@ -25,14 +29,20 @@ class FavoritController extends Controller
 
     public function store(Produk $produk): RedirectResponse
     {
-        Auth::user()->favoritProduk()->syncWithoutDetaching([$produk->getKey()]);
+        /** @var Akun $akun */
+        $akun = Auth::user();
+
+        $akun->favoritProduk()->syncWithoutDetaching([$produk->getKey()]);
 
         return back()->with('status', 'Produk berhasil ditambahkan ke favorit.');
     }
 
     public function destroy(Produk $produk): RedirectResponse
     {
-        Auth::user()->favoritProduk()->detach($produk->getKey());
+        /** @var Akun $akun */
+        $akun = Auth::user();
+
+        $akun->favoritProduk()->detach($produk->getKey());
 
         return back()->with('status', 'Produk dihapus dari favorit.');
     }

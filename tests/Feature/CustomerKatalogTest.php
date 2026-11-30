@@ -75,4 +75,24 @@ class CustomerKatalogTest extends TestCase
             ->assertSee('Perawatan Rutin')
             ->assertDontSee('Pembuatan Taman');
     }
+
+    public function test_produk_di_atas_satu_juta_tetap_tampil_secara_default(): void
+    {
+        DB::table('produk')->insert([
+            'kategori_id' => 1,
+            'nama' => 'Bonsai Beringin Tua',
+            'deskripsi' => 'Koleksi eksklusif',
+            'harga' => 2500000,
+            'stok' => 2,
+            'foto' => null,
+        ]);
+
+        $this->get('/produk')
+            ->assertOk()
+            ->assertSee('Bonsai Beringin Tua');
+
+        $this->get('/produk?maks=1000000')
+            ->assertOk()
+            ->assertDontSee('Bonsai Beringin Tua');
+    }
 }

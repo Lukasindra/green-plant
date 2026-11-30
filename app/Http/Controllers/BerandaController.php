@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Jasa;
 use App\Models\Produk;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 
 class BerandaController extends Controller
@@ -19,7 +21,8 @@ class BerandaController extends Controller
             ]);
         }
 
-        $akun = auth()->user();
+        /** @var Akun|null $akun */
+        $akun = Auth::user();
         $favoritProdukIds = $akun?->isCustomer()
             ? $akun->favoritProduk()->pluck('produk.id')->all()
             : [];

@@ -2,8 +2,10 @@
 
 namespace App\View\Components;
 
+use App\Models\Akun;
 use App\Support\Notifikasi;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\Component;
 
 class Lonceng extends Component
@@ -17,7 +19,8 @@ class Lonceng extends Component
 
     public function __construct()
     {
-        $akun = auth()->user();
+        /** @var Akun|null $akun */
+        $akun = Auth::user();
 
         // Lonceng hanya untuk admin dan kurir
         if ($akun && ($akun->isAdmin() || $akun->isKurir())) {

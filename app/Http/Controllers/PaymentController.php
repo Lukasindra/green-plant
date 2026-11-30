@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\MidtransService;
@@ -10,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
@@ -86,12 +88,9 @@ class PaymentController extends Controller
         }
 
         if ($hasil['status'] !== 'paid') {
-            // Callback onSuccess Snap tetap menjadi bukti utama bila verifikasi API
-            // belum tersedia (gangguan jaringan / status Midtrans belum berubah).
-            $hasil = [
-                'status'     => 'paid',
-                'peringatan' => $this->pembayaran->tandaiLunas($pesanan, $tipe),
-            ];
+            // Jangan pernah menandai lunas tanpa konfirmasi server Midtrans (anti-bypass URL /sukses).
+            return $this->keSukses($tipe, $pesanan)
+                ->with('info', 'Pembayaran sedang diproses atau belum terkonfirmasi oleh Midtrans. Status akan diperbarui otomatis setelah pembayaran berhasil.');
         }
 
         if (filled($hasil['peringatan'] ?? null)) {
@@ -168,7 +167,8 @@ class PaymentController extends Controller
 
     private function mintaToken(string $tipe, $pesanan, string $orderId): string
     {
-        $akun    = auth()->user();
+        /** @var Akun $akun */
+        $akun    = Auth::user();
         $layanan = app(MidtransService::class);
 
         if ($tipe === 'jasa') {

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Akun;
 use App\Models\Kategori;
 use App\Models\Produk;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ProdukController extends Controller
 {
@@ -19,16 +21,25 @@ class ProdukController extends Controller
         ]);
 
         $kategoriAktif = $data['kategori'] ?? null;
-        $maks = $data['maks'] ?? 1000000;
+        $hargaTertinggi = (int) Produk::query()->max('harga');
+        $batasHarga = max(1000000, (int) ceil($hargaTertinggi / 50000) * 50000);
+        $filterMaks = array_key_exists('maks', $data) && $data['maks'] !== null
+            ? (int) $data['maks']
+            : null;
+        $maks = $filterMaks ?? $batasHarga;
         $urut = $data['urut'] ?? 'terbaru';
         $q = trim((string) ($data['q'] ?? ''));
 
-        $query = Produk::with('kategori')->where('harga', '<=', $maks);
+        $query = Produk::with('kategori');
+
+        if ($filterMaks !== null) {
+            $query->where('harga', '<=', $filterMaks);
+        }
 
         if ($q !== '') {
             $query->where(function ($cari) use ($q) {
-                $cari->where('nama', 'like', "%{$q}%")
-                    ->orWhere('deskripsi', 'like', "%{$q}%");
+                $cari->whereLike('nama', "%{$q}%", caseSensitive: false)
+                    ->orWhereLike('deskripsi', "%{$q}%", caseSensitive: false);
             });
         }
 
@@ -42,7 +53,8 @@ class ProdukController extends Controller
             default => $query->orderByDesc('id'),   // tabel produk tidak punya tanggal, jadi "terbaru" = id terbesar
         };
 
-        $akun = auth()->user();
+        /** @var Akun|null $akun */
+        $akun = Auth::user();
         $favoritProdukIds = $akun?->isCustomer()
             ? $akun->favoritProduk()->pluck('produk.id')->all()
             : [];
@@ -52,6 +64,7 @@ class ProdukController extends Controller
             'kategori' => Kategori::where('tipe', 'produk')->orderBy('nama')->get(),
             'kategoriAktif' => $kategoriAktif,
             'maks' => $maks,
+            'batasHarga' => $batasHarga,
             'urut' => $urut,
             'q' => $q,
             'favoritProdukIds' => $favoritProdukIds,
@@ -60,7 +73,8 @@ class ProdukController extends Controller
 
     public function show(Produk $produk)
     {
-        $akun = auth()->user();
+        /** @var Akun|null $akun */
+        $akun = Auth::user();
         $favoritProdukIds = $akun?->isCustomer()
             ? $akun->favoritProduk()->pluck('produk.id')->all()
             : [];

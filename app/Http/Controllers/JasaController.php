@@ -29,8 +29,8 @@ class JasaController extends Controller
 
         if ($q !== '') {
             $query->where(function ($cari) use ($q) {
-                $cari->where('nama', 'like', "%{$q}%")
-                    ->orWhere('deskripsi', 'like', "%{$q}%");
+                $cari->whereLike('nama', "%{$q}%", caseSensitive: false)
+                    ->orWhereLike('deskripsi', "%{$q}%", caseSensitive: false);
             });
         }
 

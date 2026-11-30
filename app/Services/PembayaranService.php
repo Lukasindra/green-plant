@@ -26,9 +26,7 @@ class PembayaranService
         'jasa'   => PesananJasa::class,
     ];
 
-    public function __construct(private MidtransService $midtrans)
-    {
-    }
+    public function __construct(private MidtransService $midtrans) {}
 
     /**
      * Simpan token Snap yang baru dibuat (checkout awal maupun bayar ulang).
@@ -135,8 +133,10 @@ class PembayaranService
         }
 
         // Pengaman tambahan: nominal notifikasi harus sama dengan total pesanan.
-        if (array_key_exists('gross_amount', $payload)
-            && (int) round((float) $payload['gross_amount']) !== (int) $pesanan->total_bayar) {
+        if (
+            array_key_exists('gross_amount', $payload)
+            && (int) round((float) $payload['gross_amount']) !== (int) $pesanan->total_bayar
+        ) {
             Log::warning('gross_amount notifikasi tidak cocok untuk ' . $orderId);
 
             return ['status' => 'ditolak', 'pesan' => 'gross_amount tidak cocok dengan total pesanan.'];
@@ -225,9 +225,11 @@ class PembayaranService
             }
 
             // Pesanan produk yang baru lunas dipindah ke antrean "siap kirim" admin.
-            if ($tipe === 'produk'
+            if (
+                $tipe === 'produk'
                 && Schema::hasColumn($tabel, 'status_pesanan')
-                && in_array($segar->status_pesanan, ['menunggu_pembayaran', 'diproses'], true)) {
+                && in_array($segar->status_pesanan, ['menunggu_pembayaran', 'diproses'], true)
+            ) {
                 $segar->status_pesanan = 'dibayar';
             }
 
@@ -248,7 +250,7 @@ class PembayaranService
         return $peringatan;
     }
 
-    /** @param array{status: string, peringatan: ?string} */
+    /** @return array{status: string, peringatan: ?string} */
     private function terapkan($pesanan, string $tipe, string $status, ?string $fraud): array
     {
         if ($this->dibatalkan($pesanan)) {
@@ -314,23 +316,50 @@ class PembayaranService
         }
     }
 
-    /** Potong stok dengan kunci baris agar dua proses bersamaan tidak sama-sama lolos. */
+    /** Potong stok dengan kunci baris secara atomik (validasi semua item dulu baru kurangi). */
     private function kurangiStok(PesananProduk $pesanan): void
     {
+        $butuh = [];
+
         foreach ($pesanan->detail()->get() as $detail) {
             if (! $detail->produk_id) {
                 continue;
             }
 
-            $produk = Produk::lockForUpdate()->find($detail->produk_id);
+            $butuh[$detail->produk_id] = ($butuh[$detail->produk_id] ?? 0) + (int) $detail->qty;
+        }
 
-            if (! $produk || $produk->stok < $detail->qty) {
-                throw new \RuntimeException(
-                    'Stok ' . ($produk?->nama ?? 'produk') . ' tidak mencukupi. Admin akan menyesuaikan pesanan ini.'
-                );
+        if (empty($butuh)) {
+            return;
+        }
+
+        // Kunci berdasarkan urutan ID produk agar tidak terjadi deadlock antar transaksi bersamaan.
+        ksort($butuh);
+
+        /** @var list<array{0: Produk, 1: int}> $terkunci */
+        $terkunci = [];
+        $kurang   = [];
+
+        foreach ($butuh as $produkId => $qty) {
+            /** @var Produk|null $produk */
+            $produk = Produk::query()->lockForUpdate()->find($produkId);
+
+            if (! $produk || $produk->stok < $qty) {
+                $kurang[] = $produk?->nama ?? ('produk #' . $produkId);
+                continue;
             }
 
-            $produk->decrement('stok', $detail->qty);
+            $terkunci[] = [$produk, $qty];
+        }
+
+        if (! empty($kurang)) {
+            throw new \RuntimeException(
+                'Stok ' . implode(', ', $kurang) . ' tidak mencukupi. Admin akan menyesuaikan pesanan ini.'
+            );
+        }
+
+        foreach ($terkunci as [$produk, $qty]) {
+            $produk->decrement('stok', $qty);
         }
     }
 }

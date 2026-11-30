@@ -38,14 +38,7 @@ class PembayaranController extends Controller
             ['path' => url()->current(), 'query' => $request->query()]
         );
 
-        $ringkasan = [];
-        foreach (['unpaid', 'paid', 'failed'] as $k) {
-            $data = $this->ambilPesanan($tipe, $k);
-            $ringkasan[$k] = [
-                'jumlah' => $data->count(),
-                'nilai'  => (int) $data->sum('total_bayar'),
-            ];
-        }
+        $ringkasan = $this->hitungRingkasan($tipe);
 
         return view('admin.pembayaran.index', [
             'pesanan'   => $pesanan,
@@ -53,6 +46,42 @@ class PembayaranController extends Controller
             'jenis'     => $jenis,
             'ringkasan' => $ringkasan,
         ]);
+    }
+
+    private function hitungRingkasan(string $tipe): array
+    {
+        $ringkasan = [
+            'unpaid' => ['jumlah' => 0, 'nilai' => 0],
+            'paid'   => ['jumlah' => 0, 'nilai' => 0],
+            'failed' => ['jumlah' => 0, 'nilai' => 0],
+        ];
+
+        $modelTipe = [
+            'produk' => PesananProduk::class,
+            'jasa'   => PesananJasa::class,
+        ];
+
+        foreach ($modelTipe as $k => $model) {
+            if ($tipe !== 'semua' && $tipe !== $k) {
+                continue;
+            }
+
+            $baris = $model::query()
+                ->selectRaw('status_pembayaran, count(*) as jumlah, coalesce(sum(total_bayar), 0) as nilai')
+                ->whereIn('status_pembayaran', array_keys($ringkasan))
+                ->groupBy('status_pembayaran')
+                ->get();
+
+            foreach ($baris as $b) {
+                $status = (string) $b->status_pembayaran;
+                if (isset($ringkasan[$status])) {
+                    $ringkasan[$status]['jumlah'] += (int) $b->jumlah;
+                    $ringkasan[$status]['nilai']  += (int) $b->nilai;
+                }
+            }
+        }
+
+        return $ringkasan;
     }
 
     private function ambilPesanan(string $tipe, string $jenis)
@@ -74,7 +103,6 @@ class PembayaranController extends Controller
                     ->with(['customer.akun', 'detail'])
                     ->where('status_pembayaran', $jenis)
                     ->orderByDesc('id')
-                    ->limit(50)
                     ->get()
             );
         }

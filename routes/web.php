@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\Admin\JasaController as AdminJasaController;
 use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
@@ -117,6 +117,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
+    Route::get('/checkout/langsung/{produk}', [CheckoutController::class, 'langsung'])->name('checkout.langsung');
+    Route::post('/checkout/langsung/{produk}', [CheckoutController::class, 'storeLangsung'])->name('checkout.langsung.store')->middleware('throttle:10,1');
 
     Route::middleware('role:customer')->group(function () {
         Route::get('/favorit', [FavoritController::class, 'index'])->name('favorit.index');

@@ -3,14 +3,27 @@
 @section('judul', 'Checkout')
 
 @section('isi')
-<h1 class="mb-4 text-xl font-semibold">Checkout</h1>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <h1 class="text-xl font-semibold">{{ ! empty($langsung) ? 'Checkout Langsung' : 'Checkout' }}</h1>
+    @if (! empty($langsung))
+        <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800">Isi keranjang Anda tetap tersimpan</span>
+    @endif
+</div>
 
 <p role="note" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
     Stok pada ringkasan ini belum ditahan. Ketersediaan dapat berubah sebelum pembayaran terkonfirmasi.
 </p>
 
-<form method="POST" action="{{ route('checkout.store') }}" class="grid gap-6 lg:grid-cols-2">
+<form method="POST" action="{{ $formAction ?? route('checkout.store') }}" class="grid gap-6 lg:grid-cols-2">
     @csrf
+    @if (! empty($langsung))
+        <input type="hidden" name="qty" value="{{ $qtyLangsung }}">
+    @endif
+    @if (! empty($produkTerpilih))
+        @foreach ($produkTerpilih as $idTerpilih)
+            <input type="hidden" name="produk_ids[]" value="{{ $idTerpilih }}">
+        @endforeach
+    @endif
 
     {{-- Detail pesanan --}}
     <section class="rounded-xl border border-gray-200 bg-white p-5">

@@ -426,6 +426,93 @@ class CheckoutMidtransTest extends TestCase
         $this->assertSame('unpaid', PesananProduk::findOrFail($id)->status_pembayaran);
     }
 
+    public function test_payment_success_does_not_mark_order_paid_when_midtrans_status_is_pending(): void
+    {
+        [$customer, $akun] = $this->buatCustomer('Nadia Putri');
+        $produk = DB::table('produk')->insertGetId([
+            'nama'  => 'Aglaonema',
+            'harga' => 60000,
+            'stok'  => 5,
+        ]);
+
+        $id = $this->buatPesananProduk($customer, 'PSN-P-990', 75000, [
+            'invoice_number' => 'INV-20261130-NP01',
+            'snap_token'     => 'snap-token-test-990',
+        ]);
+
+        DB::table('detail_pesanan_produk')->insert([
+            'pesanan_produk_id' => $id,
+            'produk_id'         => $produk,
+            'qty'               => 1,
+            'harga'             => 60000,
+            'subtotal'          => 60000,
+        ]);
+
+        $this->mock(MidtransService::class, function ($mock): void {
+            $mock->shouldReceive('status')
+                ->once()
+                ->with('INV-20261130-NP01')
+                ->andReturn(['order_id' => 'INV-20261130-NP01', 'transaction_status' => 'belum_ada']);
+        });
+
+        $this->actingAs($akun)
+            ->get(route('payment.success', ['tipe' => 'produk', 'pesanan' => $id]))
+            ->assertRedirect(route('pesanan.show', $id))
+            ->assertSessionHas('info');
+
+        $pesanan = PesananProduk::findOrFail($id);
+        $this->assertSame('unpaid', $pesanan->status_pembayaran);
+        $this->assertSame('menunggu_pembayaran', $pesanan->status_pesanan);
+        $this->assertSame(5, (int) DB::table('produk')->where('id', $produk)->value('stok'));
+    }
+
+    public function test_atomic_stock_decrement_does_not_partially_reduce_stock_when_another_item_is_short(): void
+    {
+        [$customer, $akun] = $this->buatCustomer('Oki Pratama');
+        $produkCukup = DB::table('produk')->insertGetId([
+            'nama'  => 'Calathea',
+            'harga' => 50000,
+            'stok'  => 10,
+        ]);
+        $produkKurang = DB::table('produk')->insertGetId([
+            'nama'  => 'Philodendron',
+            'harga' => 70000,
+            'stok'  => 1,
+        ]);
+
+        $id = $this->buatPesananProduk($customer, 'PSN-P-991', 205000, [
+            'invoice_number' => 'INV-20261130-OP01',
+            'snap_token'     => 'snap-token-test-991',
+        ]);
+
+        DB::table('detail_pesanan_produk')->insert([
+            [
+                'pesanan_produk_id' => $id,
+                'produk_id'         => $produkCukup,
+                'qty'               => 2,
+                'harga'             => 50000,
+                'subtotal'          => 100000,
+            ],
+            [
+                'pesanan_produk_id' => $id,
+                'produk_id'         => $produkKurang,
+                'qty'               => 3,
+                'harga'             => 70000,
+                'subtotal'          => 210000,
+            ],
+        ]);
+
+        $this->actingAs($akun)
+            ->get(route('payment.success', ['tipe' => 'produk', 'pesanan' => $id]))
+            ->assertRedirect(route('pesanan.show', $id))
+            ->assertSessionHas('peringatan');
+
+        $this->assertSame('paid', PesananProduk::findOrFail($id)->status_pembayaran);
+        // Kedua produk tidak boleh terpotong sebagian ketika salah satunya kurang stok
+        $this->assertSame(10, (int) DB::table('produk')->where('id', $produkCukup)->value('stok'));
+        $this->assertSame(1, (int) DB::table('produk')->where('id', $produkKurang)->value('stok'));
+    }
+
     private function payloadNotifikasi(string $orderId, string $gross, string $status, array $tambahan = []): array
     {
         $statusCode = '200';

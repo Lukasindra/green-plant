@@ -33,19 +33,19 @@
             @if (filled($kategoriAktif)) <input type="hidden" name="kategori" value="{{ $kategoriAktif }}"> @endif
             @if (filled($urut)) <input type="hidden" name="urut" value="{{ $urut }}"> @endif
 
-            <input type="range" id="slider-maks" name="maks" min="0" max="1000000" step="5000" value="{{ $maks }}"
+            <input type="range" id="slider-maks" name="maks" min="0" max="{{ $batasHarga }}" step="5000" value="{{ min($maks, $batasHarga) }}"
                    class="w-full accent-brand-700"
                    oninput="document.getElementById('input-maks').value = this.value">
             <div class="mt-2 flex items-center gap-2">
                 <label for="input-maks" class="shrink-0 text-xs text-gray-500">Maks (Rp)</label>
-                <input type="number" id="input-maks" min="0" max="1000000" step="5000" value="{{ $maks }}"
+                <input type="number" id="input-maks" min="0" max="{{ $batasHarga }}" step="5000" value="{{ min($maks, $batasHarga) }}"
                        class="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                       oninput="document.getElementById('slider-maks').value = Math.min(1000000, Math.max(0, Number(this.value) || 0))"
-                       onchange="var v = Math.min(1000000, Math.max(0, Number(this.value) || 0)); this.value = v; document.getElementById('slider-maks').value = v;">
+                       oninput="document.getElementById('slider-maks').value = Math.min(Number(this.max), Math.max(0, Number(this.value) || 0))"
+                       onchange="var v = Math.min(Number(this.max), Math.max(0, Number(this.value) || 0)); this.value = v; document.getElementById('slider-maks').value = v;">
             </div>
             <div class="mt-1 flex justify-between text-xs text-gray-500">
                 <span>Rp 0</span>
-                <span>Rp 1.000.000</span>
+                <span>Rp {{ number_format($batasHarga, 0, ',', '.') }}</span>
             </div>
             <x-button class="mt-3 w-full">Filter</x-button>
         </form>
@@ -58,7 +58,7 @@
             <form method="GET" action="{{ route('produk.index') }}" class="text-sm">
                 @if (filled($q)) <input type="hidden" name="q" value="{{ $q }}"> @endif
                 @if (filled($kategoriAktif)) <input type="hidden" name="kategori" value="{{ $kategoriAktif }}"> @endif
-                <input type="hidden" name="maks" value="{{ $maks }}">
+                @if (request()->filled('maks')) <input type="hidden" name="maks" value="{{ $maks }}"> @endif
                 <select name="urut" onchange="this.form.submit()" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm">
                     <option value="terbaru"  @selected($urut === 'terbaru')>Urutkan: Terbaru</option>
                     <option value="termurah" @selected($urut === 'termurah')>Harga terendah</option>
