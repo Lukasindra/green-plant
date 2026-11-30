@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DetailPesananProduk;
 use App\Models\Kategori;
 use App\Models\Produk;
+use App\Services\SupabaseStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -46,10 +47,10 @@ class ProdukController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, SupabaseStorage $supabaseStorage): RedirectResponse
     {
         $data = $this->validatedProductData($request);
-        $data['foto'] = $this->storePhoto($request);
+        $data['foto'] = $this->storePhoto($request, $supabaseStorage);
 
         Produk::create($data);
 
@@ -58,10 +59,10 @@ class ProdukController extends Controller
             ->with('status', 'Produk berhasil ditambahkan.');
     }
 
-    public function update(Request $request, Produk $produk): RedirectResponse
+    public function update(Request $request, Produk $produk, SupabaseStorage $supabaseStorage): RedirectResponse
     {
         $data = $this->validatedProductData($request, true);
-        $newPhoto = $this->storePhoto($request);
+        $newPhoto = $this->storePhoto($request, $supabaseStorage);
         $oldPhoto = $produk->foto;
 
         $data['foto'] = $newPhoto
@@ -70,7 +71,7 @@ class ProdukController extends Controller
         $produk->update($data);
 
         if ($newPhoto !== null || $request->boolean('hapus_foto')) {
-            $this->deletePhoto($oldPhoto);
+            $this->deletePhoto($oldPhoto, $supabaseStorage);
         }
 
         return redirect()
@@ -78,7 +79,7 @@ class ProdukController extends Controller
             ->with('status', 'Produk berhasil diperbarui.');
     }
 
-    public function destroy(Request $request, Produk $produk): RedirectResponse
+    public function destroy(Request $request, Produk $produk, SupabaseStorage $supabaseStorage): RedirectResponse
     {
         if (DetailPesananProduk::query()->where('produk_id', $produk->id)->exists()) {
             return redirect()
@@ -88,7 +89,7 @@ class ProdukController extends Controller
 
         $foto = $produk->foto;
         $produk->delete();
-        $this->deletePhoto($foto);
+        $this->deletePhoto($foto, $supabaseStorage);
 
         return redirect()
             ->route('admin.produk.index')
@@ -122,25 +123,28 @@ class ProdukController extends Controller
         ]);
     }
 
-    private function storePhoto(Request $request): ?string
+    private function storePhoto(Request $request, SupabaseStorage $supabaseStorage): ?string
     {
         if (! $request->hasFile('foto')) {
             return null;
         }
 
-        $directory = public_path('images/produk');
-        File::ensureDirectoryExists($directory);
-
-        $image = $request->file('foto');
-        $photo = $image->hashName();
-        $image->move($directory, $photo);
-
-        return $photo;
+        return $supabaseStorage->upload($request->file('foto'));
     }
 
-    private function deletePhoto(?string $photo): void
+    private function deletePhoto(?string $photo, SupabaseStorage $supabaseStorage): void
     {
-        if ($photo === null || basename($photo) !== $photo) {
+        if ($photo === null) {
+            return;
+        }
+
+        if (filter_var($photo, FILTER_VALIDATE_URL) !== false) {
+            $supabaseStorage->delete($photo);
+
+            return;
+        }
+
+        if (basename($photo) !== $photo) {
             return;
         }
 

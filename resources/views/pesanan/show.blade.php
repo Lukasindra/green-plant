@@ -82,25 +82,9 @@
         @elseif ($pesanan->status_pesanan === 'dibatalkan')
             <p class="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">Pesanan ini dibatalkan.</p>
         @else
-<<<<<<< HEAD
-            <p role="note" class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                Stok produk belum ditahan. Ketersediaan dapat berubah sampai pembayaran dikonfirmasi oleh admin.
-            </p>
-
-            @switch($pesanan->metode_pembayaran)
-                @case('transfer')
-                    <p class="mb-2 text-sm">Transfer sebesar <strong>Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</strong> ke salah satu rekening:</p>
-                    <ul class="space-y-1 text-sm">
-                        @foreach (\App\Support\Toko::rekening() as $r)
-                            <li class="rounded-md bg-gray-50 px-3 py-2"><strong>{{ $r['bank'] }}</strong> {{ $r['nomor'] }} a.n. {{ $r['nama'] }}</li>
-                        @endforeach
-                    </ul>
-                    @break
-=======
             <p class="mb-3 text-sm text-gray-600">
                 Selesaikan pembayaran sebesar <strong>Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</strong> melalui jendela Midtrans (QRIS, e-wallet, transfer bank, atau kartu).
             </p>
->>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
 
             <a href="{{ route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id]) }}"
                class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-800">

@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Akun;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -156,12 +158,21 @@ class AdminProdukTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_can_create_a_product_with_a_photo(): void
+    public function test_admin_can_create_a_product_with_a_photo_uploaded_to_supabase(): void
     {
         $admin = $this->createAccount('Admin Green Plant', 'admin');
         $categoryId = DB::table('kategori')->insertGetId([
             'nama' => 'Tanaman Hias',
             'tipe' => 'produk',
+        ]);
+        config([
+            'services.supabase.url' => 'https://green-plant.supabase.co',
+            'services.supabase.service_role_key' => 'test-service-role-key',
+            'services.supabase.storage_bucket' => 'produk',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://green-plant.supabase.co/storage/v1/object/*' => Http::response(['Key' => 'uploaded'], 200),
         ]);
 
         $response = $this->actingAs($admin)
@@ -183,10 +194,97 @@ class AdminProdukTest extends TestCase
         $this->assertSame($categoryId, $product->kategori_id);
         $this->assertSame(25000, $product->harga);
         $this->assertSame(8, $product->stok);
-        $this->assertNotEmpty($product->foto);
-        $this->assertFileExists(public_path('images/produk/'.$product->foto));
+        $this->assertStringStartsWith(
+            'https://green-plant.supabase.co/storage/v1/object/public/produk/products/',
+            $product->foto,
+        );
+        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'POST'
+            && str_starts_with($request->url(), 'https://green-plant.supabase.co/storage/v1/object/produk/products/')
+            && $request->hasHeader('apikey', 'test-service-role-key')
+            && $request->hasHeader('authorization', 'Bearer test-service-role-key')
+        );
+    }
 
-        File::delete(public_path('images/produk/'.$product->foto));
+    public function test_product_photo_upload_is_rejected_when_supabase_is_not_configured(): void
+    {
+        $admin = $this->createAccount('Admin Green Plant', 'admin');
+        $categoryId = DB::table('kategori')->insertGetId([
+            'nama' => 'Tanaman Hias',
+            'tipe' => 'produk',
+        ]);
+        config([
+            'services.supabase.url' => null,
+            'services.supabase.service_role_key' => null,
+            'services.supabase.storage_bucket' => 'produk',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://green-plant.supabase.co/storage/v1/object/*' => Http::response(['Key' => 'unexpected'], 200),
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.produk.create'))
+            ->post(route('admin.produk.store'), [
+                'nama' => 'Monstera',
+                'kategori_id' => $categoryId,
+                'deskripsi' => 'Tanaman hias untuk ruangan.',
+                'harga' => 25000,
+                'stok' => 8,
+                'foto' => UploadedFile::fake()->image('monstera.jpg'),
+            ])
+            ->assertRedirect(route('admin.produk.create'))
+            ->assertSessionHasErrors([
+                'foto' => 'Konfigurasi Supabase Storage belum lengkap atau tidak valid.',
+            ]);
+
+        $this->assertDatabaseMissing('produk', ['nama' => 'Monstera']);
+        Http::assertNothingSent();
+    }
+
+    public function test_product_component_displays_public_supabase_photos(): void
+    {
+        config([
+            'services.supabase.url' => 'https://green-plant.supabase.co',
+            'services.supabase.storage_bucket' => 'produk',
+        ]);
+
+        $this->blade('<x-gambar-produk foto="https://green-plant.supabase.co/storage/v1/object/public/produk/products/pupuk.jpg" nama="Pupuk NPK" />')
+            ->assertSee(
+                '<img src="https://green-plant.supabase.co/storage/v1/object/public/produk/products/pupuk.jpg"',
+                false,
+            );
+    }
+
+    public function test_admin_deleting_a_product_removes_its_supabase_photo(): void
+    {
+        $admin = $this->createAccount('Admin Green Plant', 'admin');
+        $photoUrl = 'https://green-plant.supabase.co/storage/v1/object/public/produk/products/pupuk.jpg';
+        $productId = DB::table('produk')->insertGetId([
+            'nama' => 'Produk untuk dihapus',
+            'harga' => 10000,
+            'stok' => 1,
+            'foto' => $photoUrl,
+        ]);
+        config([
+            'services.supabase.url' => 'https://green-plant.supabase.co',
+            'services.supabase.service_role_key' => 'test-service-role-key',
+            'services.supabase.storage_bucket' => 'produk',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://green-plant.supabase.co/storage/v1/object/*' => Http::response([], 200),
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.produk.destroy', $productId))
+            ->assertRedirect(route('admin.produk.index'))
+            ->assertSessionHas('status', 'Produk berhasil dihapus.');
+
+        $this->assertDatabaseMissing('produk', ['id' => $productId]);
+        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'DELETE'
+            && $request->url() === 'https://green-plant.supabase.co/storage/v1/object/produk'
+            && ($request->data()['prefixes'] ?? null) === ['products/pupuk.jpg']
+        );
     }
 
     public function test_product_creation_rejects_a_service_category(): void

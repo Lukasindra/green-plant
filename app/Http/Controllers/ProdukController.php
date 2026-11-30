@@ -28,18 +28,7 @@ class ProdukController extends Controller
 
         $query = Produk::with('kategori')->where('harga', '<=', $maks);
 
-<<<<<<< HEAD
-        if ($q !== '') {
-            $query->where(function ($cari) use ($q) {
-                $pola = "%{$q}%";
-
-                $cari->whereRaw('LOWER(nama) LIKE LOWER(?)', [$pola])
-                    ->orWhereRaw('LOWER(deskripsi) LIKE LOWER(?)', [$pola]);
-            });
-        }
-=======
         $this->terapkanPencarian($query, $q);
->>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
 
         if ($kategoriAktif) {
             $query->where('kategori_id', $kategoriAktif);

@@ -29,7 +29,7 @@
         @endif
         <input id="foto" name="foto" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             class="mt-1 block w-full rounded-lg border border-gray-300 bg-white text-sm text-gray-700 file:mr-4 file:border-0 file:bg-brand-50 file:px-4 file:py-2.5 file:font-medium file:text-brand-800">
-        <p class="mt-1 text-xs text-gray-500">Opsional. Format JPG, PNG, atau WebP; maksimal 2 MB. Foto lama tetap digunakan jika tidak memilih foto baru.</p>
+        <p class="mt-1 text-xs text-gray-500">Opsional. Format JPG, PNG, atau WebP; maksimal 2 MB. Foto disimpan di Supabase Storage agar tersedia lintas perangkat. Foto lama tetap digunakan jika tidak memilih foto baru.</p>
         @error('foto') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
         @if ($produk?->foto)
             <label class="mt-3 flex items-center gap-2 text-sm text-gray-700">

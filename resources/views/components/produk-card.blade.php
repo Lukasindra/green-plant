@@ -1,15 +1,9 @@
-<<<<<<< HEAD
 @props(['produk', 'favoritProdukIds' => []])
 @php
     $isFavorite = in_array($produk->getKey(), $favoritProdukIds, true);
 @endphp
-<div class="relative flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-    <a href="{{ route('produk.show', $produk) }}" class="block aspect-square bg-gray-50" title="Lihat detail {{ $produk->nama }}">
-=======
-@props(['produk'])
 <div class="relative flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md">
     <a href="{{ route('produk.show', $produk) }}" class="block aspect-square overflow-hidden bg-gray-50" title="Lihat detail {{ $produk->nama }}">
->>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
         <x-gambar-produk :foto="$produk->foto" :nama="$produk->nama" />
         @if ($produk->stok === 0)
             <span class="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">Habis</span>

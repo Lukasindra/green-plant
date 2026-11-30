@@ -4,11 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-<<<<<<< HEAD
-    "content-hash": "b95aef2242bb3dce2389c238b7ec69bf",
-=======
-    "content-hash": "ea98309d2a498fe121b07f0f5863822a",
->>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
+    "content-hash": "02546365dd7c3eb51a0dce5597ff6b96",
     "packages": [
         {
             "name": "brick/math",
@@ -2099,8 +2095,7 @@
                 "issues": "https://github.com/Midtrans/midtrans-php/issues",
                 "source": "https://github.com/Midtrans/midtrans-php/tree/v2.6.2"
             },
-            "time": "2025-03-18T06:30:17+00:00",
-            "published-time": "2025-03-18T06:36:14+00:00"
+            "time": "2025-03-18T06:30:17+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -8909,5 +8904,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.11.0"
+    "plugin-api-version": "2.9.0"
 }

@@ -13,15 +13,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
-<<<<<<< HEAD
 use App\Http\Controllers\FavoritController;
-use App\Http\Controllers\JasaController;
-use App\Http\Controllers\KeranjangController;
-use App\Http\Controllers\Kurir\PengirimanController as KurirPengirimanController;
-use App\Http\Controllers\PesananController;
-use App\Http\Controllers\PesananJasaController;
-use App\Http\Controllers\ProdukController;
-=======
 use App\Http\Controllers\JasaController;
 use App\Http\Controllers\KeranjangController;
 use App\Http\Controllers\Kurir\PengirimanController as KurirPengirimanController;
@@ -32,7 +24,6 @@ use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananJasaController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfilController;
->>>>>>> d5468e22aa9736c2c1b64b95162c64999ca9805f
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', BerandaController::class)->name('beranda');
