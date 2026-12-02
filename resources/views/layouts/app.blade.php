@@ -137,7 +137,7 @@
         </details>
     </header>
 
-    <main id="isi-utama" tabindex="-1" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6 outline-none">
+    <main id="isi-utama" tabindex="-1" class="mx-auto w-full max-w-[90rem] flex-1 px-4 py-6">
         @if (session('status'))
             <div role="status" aria-live="polite" class="mb-4 rounded-md border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') }}</div>
         @endif
@@ -197,27 +197,5 @@
         </div>
     </footer>
 
-    <script>
-        const navigasiMobile = document.getElementById('navigasi-mobile');
-        navigasiMobile.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape' && navigasiMobile.open) {
-                navigasiMobile.open = false;
-                navigasiMobile.querySelector('summary').focus();
-            }
-        });
-
-        const menuAkun = document.getElementById('menu-akun-desktop');
-        if (menuAkun) {
-            document.addEventListener('click', function (event) {
-                if (menuAkun.open && !menuAkun.contains(event.target)) menuAkun.open = false;
-            });
-            menuAkun.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape' && menuAkun.open) {
-                    menuAkun.open = false;
-                    menuAkun.querySelector('summary').focus();
-                }
-            });
-        }
-    </script>
 </body>
 </html>

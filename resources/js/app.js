@@ -1,5 +1,10 @@
 import './foto-katalog.js';
+import './keranjang.js';
+import './navigasi.js';
+import './panel-admin.js';
+import './pembayaran.js';
 import './pengiriman-formulir.js';
+import './tindakan-halaman.js';
 
 const formJasa = document.querySelector('[data-pemesanan-jasa]');
 

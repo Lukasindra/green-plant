@@ -26,7 +26,7 @@
     @endif
     <div @class(['relative' => $tipe === 'password'])>
         <input {{ $atributKontrol->class(['pr-28' => $tipe === 'password'])->merge(['id' => $id, 'name' => $nama, 'type' => $tipe, 'required' => $wajib,
-            'class' => 'block w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm aria-invalid:border-red-600 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600']) }}>
+            'class' => 'block w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm aria-invalid:border-red-600 focus:border-brand-600']) }}>
         @if ($tipe === 'password')
             <button type="button" hidden data-lihat-sandi aria-controls="{{ $id }}" aria-pressed="false"
                 class="absolute inset-y-0 right-0 rounded-lg px-3 text-xs font-semibold text-brand-800 hover:bg-brand-50">Lihat</button>

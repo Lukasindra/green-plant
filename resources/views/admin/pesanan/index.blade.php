@@ -41,7 +41,7 @@
                 <div>
                     <label for="status" class="mb-1 block text-sm font-medium">Status</label>
                     <select id="status" name="status"
-                        class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                        class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600">
                     @foreach ($daftarStatus as $nilai => $labelStatus)
                         <option value="{{ $nilai }}" @selected($status === $nilai)>{{ $labelStatus }}</option>
                     @endforeach

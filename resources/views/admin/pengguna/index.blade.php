@@ -29,7 +29,7 @@
                 <div>
                     <label for="q" class="mb-1 block text-sm font-medium text-gray-700">Cari</label>
                     <input type="search" id="q" name="q" value="{{ $kata }}" placeholder="Nama atau email"
-                        class="w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                        class="w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600">
                 </div>
                 <button type="submit" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">
                     Cari
@@ -75,7 +75,7 @@
                                             class="font-medium text-brand-800 hover:text-brand-900">Edit</a>
                                         @if (auth()->user()->id !== $akun->id)
                                             <form method="POST" action="{{ route('admin.pengguna.destroy', ['pengguna' => $akun]) }}"
-                                                onsubmit="return confirm('Hapus pengguna {{ $akun->nama }}?')">
+                                                data-konfirmasi="Hapus pengguna {{ $akun->nama }}?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="font-medium text-red-700 hover:text-red-800">Hapus</button>

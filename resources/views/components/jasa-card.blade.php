@@ -5,7 +5,7 @@
         <x-gambar-jasa :foto="$jasa->foto" />
     </div>
     <div class="flex flex-1 flex-col p-3">
-        <span class="truncate text-xs font-medium text-teal-800">{{ $jasa->kategori?->nama }}</span>
+        <span class="truncate text-xs font-medium text-brand-800">{{ $jasa->kategori?->nama }}</span>
         <h3 class="line-clamp-2 mt-0.5 text-sm font-semibold leading-snug text-gray-900 group-hover:text-brand-700">
             {{ $jasa->nama }}
         </h3>

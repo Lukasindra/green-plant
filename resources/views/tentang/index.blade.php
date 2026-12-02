@@ -5,7 +5,7 @@
 @section('isi')
 {{-- Hero --}}
 <section class="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-    <span class="text-xs font-semibold uppercase tracking-widest text-teal-600">Green Plant</span>
+    <span class="text-xs font-semibold uppercase tracking-widest text-brand-600">Green Plant</span>
     <h1 class="mt-2 text-2xl font-bold text-gray-900">Solusi hijau untuk taman impian Anda</h1>
     <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-gray-600">
         Green Plant menyediakan tanaman pilihan dan jasa taman profesional untuk rumah, kantor,

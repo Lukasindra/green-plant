@@ -11,7 +11,7 @@
             <x-gambar-jasa :foto="$jasa->foto" :nama="$jasa->nama" :utama="true" sizes="(min-width: 1024px) 48vw, 100vw" />
         </div>
 
-        <span class="mt-4 inline-block text-xs uppercase tracking-wide text-teal-800">{{ $jasa->kategori?->nama }}</span>
+        <span class="mt-4 inline-block text-xs uppercase tracking-wide text-brand-800">{{ $jasa->kategori?->nama }}</span>
         <h1 class="text-xl font-semibold">{{ $jasa->nama }}</h1>
         <p class="mt-2 text-base font-medium text-brand-700">
             Rp {{ number_format($jasa->harga, 0, ',', '.') }}
@@ -57,7 +57,7 @@
                         <output id="estimasi-jasa" for="qty" aria-labelledby="label-estimasi" class="font-semibold text-brand-800">Rp {{ number_format($jasa->harga * max(1, min(10, (int) old('qty', 1))), 0, ',', '.') }}</output>
                     </div>
                     <x-button type="submit" class="w-full py-3">Pesan Sekarang</x-button>
-                    <p class="text-center text-xs text-gray-500">Pembayaran via Midtrans (QRIS, e-wallet, transfer, kartu) terbuka setelah pesanan dibuat.</p>
+                    <p class="text-center text-xs text-gray-600">Setelah pesanan dibuat, pilih Bayar Sekarang untuk memilih metode pembayaran di Midtrans.</p>
                 </form>
             @endif
         @endguest

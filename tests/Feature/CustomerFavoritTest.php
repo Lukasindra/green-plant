@@ -184,6 +184,7 @@ class CustomerFavoritTest extends TestCase
 
     public function test_pendaftaran_dari_favorit_kembali_ke_katalog_tanpa_memerlukan_alamat(): void
     {
+        $this->travelTo(now()->startOfSecond());
         Schema::create('customer', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('akun_id');

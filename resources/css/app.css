@@ -26,6 +26,10 @@
         outline-offset: 2px;
     }
 
+    #sb :focus-visible,
+    footer.bg-brand-900 :focus-visible {
+        outline-color: var(--color-brand-200);
+    }
     @media (prefers-reduced-motion: reduce) {
         *,
         ::before,

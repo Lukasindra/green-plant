@@ -7,33 +7,15 @@
     <meta name="theme-color" content="#f2f8f2">
     <title>@hasSection('judul')@yield('judul')@else Dashboard @endif | Admin | Green Plant</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <style>
-        #sb { visibility: hidden; transform: translateX(-100%); transition: transform .2s ease; }
-        #sb-main { transition: padding .2s ease; }
-        #sb-backdrop { opacity: 0; transition: opacity .2s ease; }
-        html.sb-mobile-open #sb { visibility: visible; transform: none; }
-        html.sb-mobile-open #sb-backdrop { opacity: 1; pointer-events: auto; }
-        html.sb-mobile-open { overflow: hidden; }
-        @media (min-width: 1024px) {
-            #sb, html.sb-mobile-open #sb { visibility: visible; transform: none; }
-            #sb-main { padding-left: 15rem; }
-            html.sb-desktop-closed #sb { visibility: hidden; transform: translateX(-100%); }
-            html.sb-desktop-closed #sb-main { padding-left: 0; }
-            #sb-backdrop { display: none; }
-        }
-    </style>
     <noscript><style>#sb-toggle, #sb-close { display: none; }</style></noscript>
 </head>
 <body class="min-h-screen bg-gray-50 text-gray-800 antialiased">
-<a href="#sb-main"
+<a id="sb-skip-link" href="#sb-main"
     class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
     Langsung ke konten
 </a>
-<script>
-    try { if (localStorage.getItem('gp-admin-sidebar') === 'closed') document.documentElement.classList.add('sb-desktop-closed') } catch (e) {}
-</script>
     {{-- Backdrawer: lapisan gelap di belakang sidebar saat dibuka di layar kecil --}}
-    <div id="sb-backdrop" class="pointer-events-none fixed inset-0 z-30 bg-black/50 lg:hidden" aria-hidden="true"></div>
+    <div id="sb-backdrop" class="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-hidden="true" hidden></div>
 
     @php
         $labelRole = match (auth()->user()->role) {
@@ -55,7 +37,7 @@
         ];
     @endphp
 
-    <aside id="sb" class="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto bg-brand-900 text-white" aria-label="Panel admin">
+    <aside id="sb" class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col overflow-y-auto bg-brand-900 text-white lg:flex" aria-label="Panel admin">
         <div class="flex items-center justify-between border-b border-white/10 pl-5 pr-3 py-5">
             <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-3">
                 <x-logo-icon class="h-9 w-9 text-brand-100" />
@@ -90,7 +72,7 @@
         </form>
     </aside>
 
-    <div id="sb-main" tabindex="-1" class="flex min-h-screen flex-col outline-none">
+    <div id="sb-main" tabindex="-1" class="flex min-h-screen flex-col lg:pl-60">
         <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-4 sm:px-6 lg:px-8">
             <button id="sb-toggle" type="button" aria-controls="sb" aria-expanded="true" aria-label="Buka atau tutup menu"
                 class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-900">
@@ -139,63 +121,5 @@
         </main>
     </div>
 
-    <script>
-        (function () {
-            var html = document.documentElement;
-            var key = 'gp-admin-sidebar';
-            var desktop = window.matchMedia('(min-width: 1024px)');
-
-            function refreshAria() {
-                var open = desktop.matches
-                    ? !html.classList.contains('sb-desktop-closed')
-                    : html.classList.contains('sb-mobile-open');
-                btn.setAttribute('aria-expanded', String(open));
-            }
-
-            function toggle() {
-                if (desktop.matches) {
-                    var closed = html.classList.toggle('sb-desktop-closed');
-                    try { localStorage.setItem(key, closed ? 'closed' : 'open') } catch (e) {}
-                } else {
-                    if (html.classList.contains('sb-mobile-open')) {
-                        tutupMobile();
-                    } else {
-                        html.classList.add('sb-mobile-open');
-                        document.getElementById('sb-close').focus();
-                    }
-                }
-                refreshAria();
-            }
-
-            function tutupMobile() {
-                if (!html.classList.contains('sb-mobile-open')) return;
-                html.classList.remove('sb-mobile-open');
-                refreshAria();
-                btn.focus();
-            }
-
-            var btn = document.getElementById('sb-toggle');
-            btn.addEventListener('click', toggle);
-            document.getElementById('sb-close').addEventListener('click', function () {
-                if (desktop.matches) toggle(); else tutupMobile();
-            });
-            document.getElementById('sb-backdrop').addEventListener('click', tutupMobile);
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') tutupMobile();
-            });
-            document.querySelectorAll('#sb nav a').forEach(function (a) {
-                a.addEventListener('click', function () { if (!desktop.matches) tutupMobile(); });
-            });
-            desktop.addEventListener('change', function (e) {
-                html.classList.remove('sb-mobile-open', 'sb-desktop-closed');
-                if (e.matches) {
-                    try { if (localStorage.getItem(key) === 'closed') html.classList.add('sb-desktop-closed') } catch (err) {}
-                }
-                refreshAria();
-            });
-            refreshAria();
-        })();
-
-    </script>
 </body>
 </html>

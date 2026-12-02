@@ -7,7 +7,7 @@
 
 <div class="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
     <section class="rounded-xl border border-gray-200 bg-white p-5 lg:col-start-2 lg:row-start-1">
-        <span class="text-xs uppercase tracking-wide text-teal-800">{{ $produk->kategori?->nama ?? 'Tanpa kategori' }}</span>
+        <span class="text-xs uppercase tracking-wide text-brand-800">{{ $produk->kategori?->nama ?? 'Tanpa kategori' }}</span>
         <h1 class="mt-1 text-2xl font-semibold">{{ $produk->nama }}</h1>
         <p class="mt-2 text-xl font-medium text-brand-700">Rp {{ number_format($produk->harga, 0, ',', '.') }}</p>
 
@@ -34,7 +34,7 @@
                     <label for="qty-produk" class="text-sm font-medium text-gray-700">Jumlah</label>
                     <input type="number" id="qty-produk" name="qty" min="1" max="{{ $maksJumlah }}" value="{{ is_scalar($jumlahLama) ? $jumlahLama : 1 }}"
                         required inputmode="numeric" aria-describedby="batas-qty-produk"
-                        class="w-24 rounded-lg border border-gray-300 px-3 py-2 text-center text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                        class="w-24 rounded-lg border border-gray-300 px-3 py-2 text-center text-sm focus:border-brand-600">
                     <span id="batas-qty-produk" class="text-xs text-gray-600">Maks. {{ number_format($maksJumlah, 0, ',', '.') }} unit</span>
                 </div>
                 @error('qty') <p class="mb-3 text-sm text-red-700">{{ $message }}</p> @enderror

@@ -47,7 +47,7 @@
                     <p class="mt-3 text-3xl font-bold text-gray-900">{{ number_format($jumlahJasa) }}</p>
                     <p class="mt-1 text-xs text-gray-500">Item katalog</p>
                 </div>
-                <span class="rounded-lg bg-teal-50 p-3 text-teal-700" aria-hidden="true"><x-sidebar-ikon nama="jasa" class="h-6 w-6" /></span>
+                <span class="rounded-lg bg-brand-50 p-3 text-brand-700" aria-hidden="true"><x-sidebar-ikon nama="jasa" class="h-6 w-6" /></span>
             </div>
         </x-card>
 
@@ -149,8 +149,8 @@
 
                 <form method="GET" action="{{ route('admin.dashboard') }}">
                     <label for="periode-grafik" class="sr-only">Rentang grafik penjualan</label>
-                    <select id="periode-grafik" name="periode" onchange="this.form.submit()" title="Pilih rentang grafik"
-                        class="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                    <select id="periode-grafik" name="periode" data-kirim-saat-ubah title="Pilih rentang grafik"
+                        class="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-brand-600">
                         @foreach ($periodeGrafik as $nilai => $label)
                             <option value="{{ $nilai }}" @selected($periodeAktif === $nilai)>{{ $label }}</option>
                         @endforeach

@@ -148,7 +148,7 @@
                         @endif
 
                         @if ($pesanan->masihBelumDibayar() && ! in_array($statusPesanan, ['dikirim', 'selesai'], true))
-                            <form method="POST" action="{{ $ruteAksi }}" onsubmit="return confirm('Yakin ingin membatalkan pesanan ini?')">
+                            <form method="POST" action="{{ $ruteAksi }}" data-konfirmasi="Yakin ingin membatalkan pesanan ini?">
                                 @csrf
                                 <input type="hidden" name="dari" value="detail">
                                 <input type="hidden" name="aksi" value="batalkan">

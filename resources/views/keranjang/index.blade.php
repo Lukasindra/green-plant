@@ -4,7 +4,7 @@
 
 @section('isi')
 <x-langkah-checkout :aktif="1" />
-<h1 class="mb-5 text-2xl font-semibold text-brand-900">Keranjang Belanja</h1>
+<h1 data-keranjang class="mb-5 text-2xl font-semibold text-brand-900">Keranjang Belanja</h1>
 
 @if ($perubahanStok)
     <div role="status" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -72,7 +72,7 @@
                                 <input id="qty-{{ $p->id }}" type="number" name="qty" min="1" max="{{ min(1000, $p->stok) }}"
                                     value="{{ $jumlah }}" required inputmode="numeric"
                                     @if ($jumlahInvalid) aria-invalid="true" aria-describedby="galat-qty-{{ $p->id }}" @endif
-                                    class="h-9 w-14 rounded border border-gray-300 px-1 text-center text-sm aria-invalid:border-red-600 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                                    class="h-9 w-14 rounded border border-gray-300 px-1 text-center text-sm aria-invalid:border-red-600 focus:border-brand-600">
                             </form>
                             <form method="POST" action="{{ route('keranjang.ubah') }}">
                                 @csrf
@@ -133,88 +133,4 @@
     </div>
 @endif
 
-    <script>
-        (function () {
-            var kunciPilihan = 'green-plant:keranjang:produk-tidak-dipilih';
-            var pilihSemua = document.getElementById('pilih-semua-keranjang');
-            var items = Array.prototype.slice.call(document.querySelectorAll('.pilih-item-keranjang'));
-            var totalEl = document.getElementById('total-terpilih');
-            var jumlahEl = document.getElementById('jumlah-terpilih');
-            var tombolEl = document.getElementById('tombol-checkout-keranjang');
-            if (!pilihSemua || !tombolEl || !items.length) {
-                simpanPilihan();
-                return;
-            }
-
-            var labelCheckout = tombolEl.textContent.trim();
-
-            function simpanPilihan() {
-                var dilewati = items.filter(function (item) { return !item.checked; })
-                    .map(function (item) { return item.value; });
-
-                try {
-                    if (dilewati.length) {
-                        sessionStorage.setItem(kunciPilihan, JSON.stringify(dilewati));
-                    } else {
-                        sessionStorage.removeItem(kunciPilihan);
-                    }
-                } catch {
-                    // Pilihan masih berfungsi selama halaman ini terbuka.
-                }
-            }
-
-            function pulihkanPilihan() {
-                try {
-                    var dilewati = JSON.parse(sessionStorage.getItem(kunciPilihan)) ?? [];
-                    if (Array.isArray(dilewati)) {
-                        items.forEach(function (item) { item.checked = !dilewati.includes(item.value); });
-                    }
-                } catch {
-                    // Gunakan pilihan yang tersedia pada halaman.
-                }
-
-                sinkronkan();
-            }
-
-            function formatRupiah(angka) {
-                return 'Rp ' + Number(angka || 0).toLocaleString('id-ID');
-            }
-
-            function sinkronkan() {
-                var terpilih = items.filter(function (cb) { return cb.checked; });
-                var total = terpilih.reduce(function (acc, cb) {
-                    return acc + (Number(cb.dataset.subtotal) || 0);
-                }, 0);
-
-                pilihSemua.checked = terpilih.length === items.length;
-                pilihSemua.indeterminate = terpilih.length > 0 && terpilih.length < items.length;
-
-                if (totalEl) totalEl.textContent = formatRupiah(total);
-                if (jumlahEl) jumlahEl.textContent = String(terpilih.length);
-
-                tombolEl.disabled = terpilih.length === 0;
-                tombolEl.textContent = terpilih.length > 0
-                    ? labelCheckout + ' (' + terpilih.length + ')'
-                    : 'Pilih produk untuk checkout';
-            }
-
-            pilihSemua.hidden = false;
-            pilihSemua.addEventListener('change', function () {
-                items.forEach(function (cb) { cb.checked = pilihSemua.checked; });
-                simpanPilihan();
-                sinkronkan();
-            });
-
-            items.forEach(function (cb) {
-                cb.addEventListener('change', function () {
-                    simpanPilihan();
-                    sinkronkan();
-                });
-            });
-
-            window.addEventListener('pageshow', pulihkanPilihan);
-            pulihkanPilihan();
-            simpanPilihan();
-        })();
-    </script>
 @endsection

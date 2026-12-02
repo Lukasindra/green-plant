@@ -111,14 +111,5 @@
     </section>
 </div>
 
-<script>
-    (function () {
-        const slider = document.getElementById('slider-maks');
-        const maksimum = document.getElementById('desktop-maks');
-        document.getElementById('rentang-harga').hidden = false;
-        slider.addEventListener('input', () => { maksimum.value = slider.value; });
-        maksimum.addEventListener('input', () => { slider.value = maksimum.value || slider.max; });
-    })();
-</script>
 @endsection
 

@@ -28,7 +28,7 @@
                     <label for="ongkir" class="mb-1 block text-sm font-medium text-gray-700">Ongkir per pesanan</label>
                     <input type="number" id="ongkir" name="ongkir" min="0" step="1" required
                         value="{{ old('ongkir', $ongkir) }}"
-                        class="w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                        class="w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-600">
                     @error('ongkir') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
                 </div>
             </fieldset>

@@ -1,7 +1,7 @@
 @props(['tipe', 'foto' => null, 'nama' => '', 'utama' => false, 'sizes' => '(min-width: 1280px) 17vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw'])
 @php
     $path = \App\Support\FotoKatalog::path($tipe, $foto);
-    $varian = $path ? \App\Support\FotoKatalog::varian($path) : [];
+    $varian = $path ? \App\Support\FotoKatalog::varianTampil($path) : [];
 @endphp
 @if ($path)
     <img src="{{ asset($varian[640] ?? $path) }}" alt="{{ $nama }}" class="h-full w-full object-cover"

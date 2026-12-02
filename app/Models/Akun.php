@@ -48,11 +48,22 @@ class Akun extends Authenticatable
      */
     public function favoritTampil(array $produkIds): array
     {
-        if (! $this->isCustomer() || $produkIds === [] || ! Schema::hasTable('produk_favorit')) {
+        if (! $this->isCustomer() || $produkIds === [] || ! $this->tabelFavoritTersedia()) {
             return [];
         }
 
         return $this->favoritProduk()->whereIn('produk.id', $produkIds)->pluck('produk.id')->all();
+    }
+
+    private function tabelFavoritTersedia(): bool
+    {
+        $atribut = request()->attributes;
+        $kunci = self::class . '.tabel_favorit';
+        if (! $atribut->has($kunci)) {
+            $atribut->set($kunci, Schema::hasTable('produk_favorit'));
+        }
+
+        return $atribut->get($kunci);
     }
 
     public function isAdmin(): bool    { return $this->role === 'admin'; }

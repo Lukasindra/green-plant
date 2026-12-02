@@ -26,7 +26,12 @@
 <p class="mb-5 text-sm text-gray-600">Invoice <strong class="wrap-anywhere">{{ $pesanan->invoice_number ?? $pesanan->kode }}</strong></p>
 
 <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,.8fr)] lg:gap-6">
-    <section class="rounded-xl border border-brand-200 bg-white p-5 lg:p-6" aria-labelledby="judul-bayar">
+    <section class="rounded-xl border border-brand-200 bg-white p-5 lg:p-6" aria-labelledby="judul-bayar"
+        @if ($adaTransaksi)
+            data-pembayaran data-url-status="{{ route('payment.status', $parameter) }}"
+            data-url-kembali="{{ route('payment.show', $parameter) }}" data-url-detail="{{ $detail }}"
+            data-token="{{ $punyaToken ? $pesanan->snap_token : '' }}" data-menunggu="{{ $menunggu ? 'true' : 'false' }}"
+        @endif>
         <h2 id="judul-bayar" class="text-base font-semibold">Bayar via Midtrans Snap</h2>
         @if ($pesanan->pembayaran_kedaluwarsa_pada && ! $dibatalkan)
             @php
@@ -141,133 +146,5 @@
     <script src="{{ $snapUrl }}" data-client-key="{{ $clientKey }}"></script>
 @endif
 
-@if ($adaTransaksi)
-    <script>
-        (function () {
-            const urlStatus = {{ \Illuminate\Support\Js::from(route('payment.status', $parameter)) }};
-            const urlKembali = {{ \Illuminate\Support\Js::from(route('payment.show', $parameter)) }};
-            const urlDetail = {{ \Illuminate\Support\Js::from($detail) }};
-            const token = {{ \Illuminate\Support\Js::from($punyaToken ? $pesanan->snap_token : null) }};
-            const label = document.getElementById('label-status-bayar');
-            const pesan = document.getElementById('pesan-status-bayar');
-            const tombol = document.getElementById('tombol-bayar');
-            const tautan = document.getElementById('cek-status-bayar');
-            const teksCek = tautan.textContent.trim();
-            const mulai = Date.now();
-            let konfirmasi = {{ \Illuminate\Support\Js::from($menunggu) }};
-            let memeriksa = false;
-            let snapTerbuka = false;
-
-            function tulis(judul, teks) {
-                if (label.textContent.trim() !== judul) label.textContent = judul;
-                if (pesan.textContent.trim() !== teks) pesan.textContent = teks;
-                if (tombol && !snapTerbuka) {
-                    tombol.textContent = konfirmasi ? 'Buka Kembali Midtrans' : 'Bayar Sekarang';
-                    tombol.dataset.utama = String(!konfirmasi);
-                    tautan.dataset.utama = String(konfirmasi);
-                    if (konfirmasi && tombol.nextElementSibling === tautan) {
-                        const tombolBerfokus = document.activeElement === tombol;
-                        tautan.after(tombol);
-                        if (tombolBerfokus) tombol.focus({ preventScroll: true });
-                    }
-                }
-            }
-
-            async function cek(manual = false) {
-                if (memeriksa || (!manual && (document.hidden || snapTerbuka || Date.now() - mulai > 30 * 60 * 1000))) return;
-
-                memeriksa = true;
-                if (manual) {
-                    tautan.setAttribute('aria-busy', 'true');
-                    tautan.textContent = 'Memeriksa…';
-                }
-
-                try {
-                    const respons = await fetch(urlStatus, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-                    if (!respons.ok) throw new Error('Status tidak tersedia');
-                    const data = await respons.json();
-
-                    if (['paid', 'refunded', 'dibatalkan'].includes(data.status)) {
-                        window.location.assign(urlDetail);
-                    } else if (data.status === 'failed' && token) {
-                        window.location.replace(urlKembali);
-                    } else if (data.status === 'pending' && token) {
-                        konfirmasi = konfirmasi || !data.belum_ada;
-                        if (konfirmasi) {
-                            tulis('Menunggu konfirmasi', 'Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, pilih Cek Status Pembayaran.');
-                        } else if (manual) {
-                            tulis('Menunggu pembayaran', 'Midtrans belum menerima transaksi. Gunakan Bayar Sekarang untuk melanjutkan.');
-                        }
-                    } else if (manual && !['pending', 'failed'].includes(data.status)) {
-                        tulis(label.textContent.trim(), 'Status terbaru belum dapat diperiksa. Coba lagi beberapa saat.');
-                    }
-                } catch {
-                    if (manual) tulis(label.textContent.trim(), 'Cek Status belum berhasil. Periksa koneksi lalu coba lagi.');
-                } finally {
-                    memeriksa = false;
-                    tautan.removeAttribute('aria-busy');
-                    tautan.textContent = teksCek;
-                }
-            }
-
-            tautan.addEventListener('click', function (event) {
-                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                cek(true);
-            });
-
-            if (tombol) {
-                function tutupSnap() {
-                    snapTerbuka = false;
-                    tombol.disabled = false;
-                    tombol.removeAttribute('aria-busy');
-                }
-
-                tombol.addEventListener('click', function () {
-                    if (!window.snap) {
-                        tulis(label.textContent.trim(), 'Jendela Midtrans belum dapat dibuka. Muat ulang halaman lalu coba lagi.');
-                        return;
-                    }
-
-                    snapTerbuka = true;
-                    tombol.disabled = true;
-                    tombol.setAttribute('aria-busy', 'true');
-                    tombol.textContent = 'Membuka…';
-
-                    try {
-                        window.snap.pay(token, {
-                            onSuccess() { window.location.assign(tautan.href); },
-                            onPending() {
-                                tutupSnap();
-                                konfirmasi = true;
-                                tulis('Menunggu konfirmasi', 'Ikuti instruksi Midtrans. Jika sudah membayar, pilih Cek Status Pembayaran.');
-                                cek();
-                            },
-                            onError() {
-                                tutupSnap();
-                                tulis(label.textContent.trim(), 'Midtrans melaporkan kendala. Cek status sebelum mencoba lagi.');
-                                cek();
-                            },
-                            onClose() {
-                                tutupSnap();
-                                tulis(label.textContent.trim(), 'Jendela Midtrans ditutup. Gunakan Cek Status jika kamu sudah membayar.');
-                                cek();
-                            },
-                        });
-                    } catch {
-                        tutupSnap();
-                        tulis(label.textContent.trim(), 'Jendela Midtrans belum dapat dibuka. Muat ulang halaman lalu coba lagi.');
-                    }
-                });
-            }
-
-            if (token) {
-                setInterval(cek, 7000);
-                document.addEventListener('visibilitychange', () => cek());
-                cek();
-            }
-        })();
-    </script>
-@endif
 @endsection
 

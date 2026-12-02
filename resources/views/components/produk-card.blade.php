@@ -4,11 +4,11 @@
     $isFavorite = in_array($produk->getKey(), $favoritProdukIds, true);
 @endphp
 <div id="produk-{{ $produk->id }}" class="relative flex h-full scroll-mt-4 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:shadow-md">
-    <a href="{{ $detail }}" class="block aspect-square overflow-hidden bg-gray-50" aria-label="Lihat detail {{ $produk->nama }}">
+    <a href="{{ $detail }}" class="block aspect-square overflow-hidden bg-gray-50 focus-visible:-outline-offset-2" aria-label="Lihat detail {{ $produk->nama }}">
         <x-gambar-produk :foto="$produk->foto" />
         @if ($produk->stok === 0)
             <span class="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">Habis</span>
-        @elseif ($produk->stok <= 5)
+        @elseif ($produk->stok <= \App\Models\Produk::BATAS_STOK_RENDAH)
             <span class="absolute left-2 top-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Tersisa {{ number_format($produk->stok) }}</span>
         @else
             <span class="absolute left-2 top-2 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-800">Tersedia {{ number_format($produk->stok, 0, ',', '.') }} unit</span>
@@ -26,14 +26,14 @@
             <form method="POST" action="{{ route('keranjang.tambah') }}" class="mt-3">
                 @csrf
                 <input type="hidden" name="produk_id" value="{{ $produk->id }}">
-                <button type="submit" class="w-full rounded-md bg-brand-700 py-2 text-xs font-medium text-white transition hover:bg-brand-800">
+                <x-button type="submit" ukuran="sm" class="min-h-8 w-full">
                     + Keranjang
-                </button>
+                </x-button>
             </form>
         @else
-            <button type="button" disabled class="mt-3 w-full cursor-not-allowed rounded-md bg-gray-200 py-2 text-xs font-medium text-gray-500">
+            <x-button type="button" disabled ukuran="sm" varian="outline" class="mt-3 min-h-8 w-full">
                 Stok habis
-            </button>
+            </x-button>
         @endif
     </div>
 </div>

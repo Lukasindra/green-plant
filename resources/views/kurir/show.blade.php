@@ -38,7 +38,7 @@
 
             @if ($pesanan->status_pesanan === 'dikirim')
                 <form method="POST" action="{{ route('kurir.selesai', $pesanan) }}" class="mt-5"
-                      onsubmit="return confirm('Tandai pesanan ini sudah diterima customer?')">
+                      data-konfirmasi="Tandai pesanan ini sudah diterima customer?">
                     @csrf
                     <button type="submit"
                             class="w-full rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-800">

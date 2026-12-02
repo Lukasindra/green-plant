@@ -15,6 +15,12 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
+    const konfirmasi = formulir.dataset.konfirmasi;
+    if (konfirmasi && !window.confirm(konfirmasi)) {
+        event.preventDefault();
+        return;
+    }
+
     if (!(tombol instanceof HTMLButtonElement)) {
         return;
     }

@@ -16,22 +16,45 @@ class FotoKatalog
 
         $path = "images/{$tipe}/{$foto}";
 
-        return File::isFile(public_path($path)) ? $path : null;
+        return self::fileTampilTersedia($path) ? $path : null;
     }
 
     /** @return array<int, string> */
     public static function varian(string $path): array
     {
+        return self::daftarVarian($path, static fn (string $webp): bool => File::isFile(public_path($webp)));
+    }
+
+    /** @return array<int, string> */
+    public static function varianTampil(string $path): array
+    {
+        return self::daftarVarian($path, self::fileTampilTersedia(...));
+    }
+
+    /** @return array<int, string> */
+    private static function daftarVarian(string $path, callable $tersedia): array
+    {
         $varian = [];
 
         foreach (self::LEBAR as $lebar) {
             $webp = self::pathVarian($path, $lebar);
-            if (File::isFile(public_path($webp))) {
+            if ($tersedia($webp)) {
                 $varian[$lebar] = $webp;
             }
         }
 
         return $varian;
+    }
+
+    private static function fileTampilTersedia(string $path): bool
+    {
+        $atribut = request()->attributes;
+        $kunci = self::class . '.file.' . $path;
+        if (! $atribut->has($kunci)) {
+            $atribut->set($kunci, File::isFile(public_path($path)));
+        }
+
+        return $atribut->get($kunci);
     }
 
     public static function buatVarian(string $path): int

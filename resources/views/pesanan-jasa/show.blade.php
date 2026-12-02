@@ -33,7 +33,7 @@
         <ul class="divide-y divide-gray-100 border-t border-gray-200 text-sm">
             @foreach ($pesanan->detail as $d)
                 <li class="flex items-start justify-between gap-3 py-2">
-                    <span><span class="font-medium text-teal-800">{{ $d->jasa?->nama }}</span> <span class="text-gray-600">x{{ $d->qty }} {{ $d->jasa?->satuan }}</span></span>
+                    <span><span class="font-medium text-brand-800">{{ $d->jasa?->nama }}</span> <span class="text-gray-600">x{{ $d->qty }} {{ $d->jasa?->satuan }}</span></span>
                     <span class="shrink-0">Rp {{ number_format($d->subtotal, 0, ',', '.') }}</span>
                 </li>
             @endforeach
