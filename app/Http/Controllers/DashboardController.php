@@ -6,10 +6,10 @@ use App\Models\Jasa;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Produk;
+use App\Support\SkemaCache;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -153,7 +153,7 @@ class DashboardController extends Controller
         $jumlah = 0;
 
         foreach ([PesananProduk::class, PesananJasa::class] as $model) {
-            if (Schema::hasColumn((new $model)->getTable(), 'status_pembayaran')) {
+            if (SkemaCache::adaKolom((new $model)->getTable(), 'status_pembayaran')) {
                 $jumlah += $model::query()->where('status_pembayaran', 'failed')->count();
             }
         }
@@ -164,7 +164,7 @@ class DashboardController extends Controller
     // Produk dengan stok paling tipis, untuk peringatan di dashboard
     private function produkStokRendah(): Collection
     {
-        if (! Schema::hasTable('produk')) {
+        if (! SkemaCache::adaTabel('produk')) {
             return collect();
         }
 
@@ -181,7 +181,7 @@ class DashboardController extends Controller
         $kolom = ['id', 'kode', 'customer_id', 'tanggal_pesan', 'total_bayar'];
 
         // Kolom status ikut diambil kalau tabelnya punya
-        if (Schema::hasColumn($tabel, 'status_pesanan')) {
+        if (SkemaCache::adaKolom($tabel, 'status_pesanan')) {
             $kolom[] = 'status_pesanan';
         }
 
@@ -202,11 +202,11 @@ class DashboardController extends Controller
     {
         $query = $model::query();
         $tabel = $query->getModel()->getTable();
-        $tanggal = Schema::hasColumn($tabel, 'tanggal_bayar')
+        $tanggal = SkemaCache::adaKolom($tabel, 'tanggal_bayar')
             ? 'COALESCE(tanggal_bayar, tanggal_pesan)'
             : 'tanggal_pesan';
 
-        if (Schema::hasColumn($tabel, 'status_pembayaran')) {
+        if (SkemaCache::adaKolom($tabel, 'status_pembayaran')) {
             $query->where('status_pembayaran', 'paid');
         }
 

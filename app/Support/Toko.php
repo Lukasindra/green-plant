@@ -3,11 +3,16 @@
 namespace App\Support;
 
 use App\Models\Pengaturan;
-use Illuminate\Support\Facades\Schema;
 
 class Toko
 {
-    /** @param list<string> $kunci */
+    /** @var array<string, mixed>|null */
+    private static ?array $cache = null;
+
+    /**
+     * @param  list<string>  $kunci
+     * @return array<string, mixed>
+     */
     public static function pengaturan(array $kunci): array
     {
         $tersimpan = self::tersimpan($kunci);
@@ -30,15 +35,31 @@ class Toko
         return max(0, (int) self::pengaturan(['ongkir'])['ongkir']);
     }
 
-    /** @param list<string> $kunci */
+    public static function bersihkanCache(): void
+    {
+        self::$cache = null;
+    }
+
+    /**
+     * @param  list<string>  $kunci
+     * @return array<string, mixed>
+     */
     private static function tersimpan(array $kunci): array
     {
         try {
-            if (! Schema::hasTable('pengaturan')) {
+            if (! SkemaCache::adaTabel('pengaturan')) {
                 return [];
             }
 
-            return Pengaturan::query()->whereIn('kunci', $kunci)->pluck('nilai', 'kunci')->all();
+            if (app()->runningUnitTests()) {
+                return Pengaturan::query()->whereIn('kunci', $kunci)->pluck('nilai', 'kunci')->all();
+            }
+
+            if (self::$cache === null) {
+                self::$cache = Pengaturan::query()->pluck('nilai', 'kunci')->all();
+            }
+
+            return array_intersect_key(self::$cache, array_flip($kunci));
         } catch (\Throwable) {
             return [];
         }

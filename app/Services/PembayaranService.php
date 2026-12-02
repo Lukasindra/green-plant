@@ -10,9 +10,9 @@ use App\Models\ReservasiStok;
 use App\Models\TransaksiMidtrans;
 use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
+use App\Support\SkemaCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -62,16 +62,16 @@ class PembayaranService
         $pesanan->snap_token        = $token;
         $pesanan->status_pembayaran = $pesanan::STATUS_UNPAID;
 
-        if (Schema::hasColumn($tabel, 'midtrans_order_id')) {
+        if (SkemaCache::adaKolom($tabel, 'midtrans_order_id')) {
             $pesanan->midtrans_order_id = $orderId;
         }
 
         // Detail transaksi lama tidak berlaku lagi untuk token yang baru.
-        if (Schema::hasColumn($tabel, 'midtrans_transaction_id')) {
+        if (SkemaCache::adaKolom($tabel, 'midtrans_transaction_id')) {
             $pesanan->midtrans_transaction_id = null;
         }
 
-        if (Schema::hasColumn($tabel, 'midtrans_payment_type')) {
+        if (SkemaCache::adaKolom($tabel, 'midtrans_payment_type')) {
             $pesanan->midtrans_payment_type = null;
         }
 
@@ -104,28 +104,28 @@ class PembayaranService
             $segar->status_pembayaran = $segar::STATUS_UNPAID;
             $segar->snap_token        = null;
 
-            if (Schema::hasColumn($tabel, 'midtrans_order_id')) {
+            if (SkemaCache::adaKolom($tabel, 'midtrans_order_id')) {
                 $segar->midtrans_order_id = $orderId;
             }
-            if (Schema::hasColumn($tabel, 'midtrans_transaction_id')) {
+            if (SkemaCache::adaKolom($tabel, 'midtrans_transaction_id')) {
                 $segar->midtrans_transaction_id = $hasil['transaction_id'] ?? null;
             }
-            if (Schema::hasColumn($tabel, 'midtrans_payment_type')) {
+            if (SkemaCache::adaKolom($tabel, 'midtrans_payment_type')) {
                 $segar->midtrans_payment_type = $hasil['payment_type'] ?? null;
             }
-            if (Schema::hasColumn($tabel, 'payment_provider')) {
+            if (SkemaCache::adaKolom($tabel, 'payment_provider')) {
                 $segar->payment_provider = $hasil['payment_provider'] ?? null;
             }
-            if (Schema::hasColumn($tabel, 'va_number')) {
+            if (SkemaCache::adaKolom($tabel, 'va_number')) {
                 $segar->va_number = $hasil['va_number'] ?? null;
             }
-            if (Schema::hasColumn($tabel, 'qr_url')) {
+            if (SkemaCache::adaKolom($tabel, 'qr_url')) {
                 $segar->qr_url = $hasil['qr_url'] ?? null;
             }
-            if (Schema::hasColumn($tabel, 'midtrans_response')) {
+            if (SkemaCache::adaKolom($tabel, 'midtrans_response')) {
                 $segar->midtrans_response = json_encode($hasil['raw'] ?? [], JSON_UNESCAPED_SLASHES);
             }
-            if (! empty($hasil['expiry_time']) && Schema::hasColumn($tabel, 'pembayaran_kedaluwarsa_pada')) {
+            if (! empty($hasil['expiry_time']) && SkemaCache::adaKolom($tabel, 'pembayaran_kedaluwarsa_pada')) {
                 $segar->pembayaran_kedaluwarsa_pada = $hasil['expiry_time'];
             }
 
@@ -148,7 +148,7 @@ class PembayaranService
             return null;
         }
 
-        if (Schema::hasTable('transaksi_midtrans')) {
+        if (SkemaCache::adaTabel('transaksi_midtrans')) {
             $transaksi = TransaksiMidtrans::query()->where('order_id', $orderId)->first();
             if ($transaksi && isset(self::MODEL_TIPE[$transaksi->tipe])) {
                 $pesanan = self::MODEL_TIPE[$transaksi->tipe]::query()->find($transaksi->pesanan_id);
@@ -160,11 +160,11 @@ class PembayaranService
         foreach (self::MODEL_TIPE as $tipe => $model) {
             $tabel = (new $model)->getTable();
 
-            if (! Schema::hasTable($tabel)) {
+            if (! SkemaCache::adaTabel($tabel)) {
                 continue;
             }
 
-            if (Schema::hasColumn($tabel, 'midtrans_order_id')) {
+            if (SkemaCache::adaKolom($tabel, 'midtrans_order_id')) {
                 $pesanan = $model::query()->where('midtrans_order_id', $orderId)->first();
 
                 if ($pesanan) {
@@ -275,7 +275,7 @@ class PembayaranService
 
     private function catatPercobaan($pesanan, string $tipe, string $orderId, string $status, bool $perluTinjau = false): ?TransaksiMidtrans
     {
-        if ($status === '' || ! Schema::hasTable('transaksi_midtrans')) {
+        if ($status === '' || ! SkemaCache::adaTabel('transaksi_midtrans')) {
             return null;
         }
 
@@ -392,7 +392,7 @@ class PembayaranService
     public function periksaTransaksi($pesanan, string $tipe, string $orderId): bool
     {
         $aktif = $pesanan->getAttribute('midtrans_order_id') ?: ($pesanan->snap_token ? $pesanan->invoice_number : null);
-        if ($aktif !== $orderId && (! Schema::hasTable('transaksi_midtrans') || ! $pesanan->transaksiMidtrans()->where('order_id', $orderId)->exists())) {
+        if ($aktif !== $orderId && (! SkemaCache::adaTabel('transaksi_midtrans') || ! $pesanan->transaksiMidtrans()->where('order_id', $orderId)->exists())) {
             return false;
         }
 
@@ -416,7 +416,7 @@ class PembayaranService
     /** Pesanan yang sudah dibatalkan tidak boleh dibayar / ditandai lunas. */
     public function dibatalkan($pesanan): bool
     {
-        return Schema::hasColumn($pesanan->getTable(), 'status_pesanan')
+        return SkemaCache::adaKolom($pesanan->getTable(), 'status_pesanan')
             && $pesanan->status_pesanan === 'dibatalkan';
     }
 
@@ -445,14 +445,14 @@ class PembayaranService
 
             $segar->status_pembayaran = $segar::STATUS_PAID;
 
-            if (Schema::hasColumn($tabel, 'tanggal_bayar')) {
+            if (SkemaCache::adaKolom($tabel, 'tanggal_bayar')) {
                 $segar->tanggal_bayar = now('Asia/Jakarta')->toDateString();
             }
 
             // Pesanan produk yang baru lunas dipindah ke antrean "siap kirim" admin.
             if (
                 $tipe === 'produk'
-                && Schema::hasColumn($tabel, 'status_pesanan')
+                && SkemaCache::adaKolom($tabel, 'status_pesanan')
                 && in_array($segar->status_pesanan, ['menunggu_pembayaran', 'diproses'], true)
             ) {
                 $segar->status_pesanan = 'dibayar';
@@ -461,7 +461,7 @@ class PembayaranService
             $segar->save();
 
             // Stok produk berkurang saat pembayaran terkonfirmasi Midtrans (bukan saat checkout).
-            if ($tipe === 'produk' && Schema::hasTable('produk')) {
+            if ($tipe === 'produk' && SkemaCache::adaTabel('produk')) {
                 try {
                     $this->kurangiStok($segar);
                     $this->reservasi->konfirmasi($segar);
@@ -471,7 +471,7 @@ class PembayaranService
                     Log::error('Stok tidak cukup untuk pesanan ' . $segar->invoice_number . ': ' . $e->getMessage());
                     $peringatan = $e->getMessage();
 
-                    if (Schema::hasColumn($tabel, 'status_pesanan')) {
+                    if (SkemaCache::adaKolom($tabel, 'status_pesanan')) {
                         $segar->status_pesanan = 'perlu_tindakan';
                         $segar->save();
                     }
@@ -546,7 +546,7 @@ class PembayaranService
         $tabel   = $pesanan->getTable();
         $berubah = false;
 
-        if (Schema::hasColumn($tabel, 'midtrans_order_id') && $pesanan->midtrans_order_id !== $orderId) {
+        if (SkemaCache::adaKolom($tabel, 'midtrans_order_id') && $pesanan->midtrans_order_id !== $orderId) {
             $pesanan->midtrans_order_id = $orderId;
             $berubah = true;
         }
@@ -554,7 +554,7 @@ class PembayaranService
         foreach (['midtrans_transaction_id' => 'transaction_id', 'midtrans_payment_type' => 'payment_type'] as $kolom => $kunci) {
             $nilai = $status[$kunci] ?? null;
 
-            if (Schema::hasColumn($tabel, $kolom) && filled($nilai) && $pesanan->{$kolom} !== (string) $nilai) {
+            if (SkemaCache::adaKolom($tabel, $kolom) && filled($nilai) && $pesanan->{$kolom} !== (string) $nilai) {
                 $pesanan->{$kolom} = (string) $nilai;
                 $berubah = true;
             }
