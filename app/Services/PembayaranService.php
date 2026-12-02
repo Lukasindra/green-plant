@@ -80,6 +80,61 @@ class PembayaranService
     }
 
     /**
+     * Simpan hasil charge Midtrans Core API (VA / Mandiri Bill / QRIS).
+     *
+     * @param  array{
+     *     payment_type: string,
+     *     payment_provider: string,
+     *     transaction_id: ?string,
+     *     va_number: ?string,
+     *     qr_url: ?string,
+     *     expiry_time: ?\Carbon\CarbonInterface,
+     *     raw: array<string, mixed>
+     * }  $hasil
+     */
+    public function simpanChargeCore($pesanan, string $orderId, array $hasil): void
+    {
+        DB::transaction(function () use ($pesanan, $orderId, $hasil): void {
+            $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
+            if (! $segar->masihBelumDibayar() || $this->dibatalkan($segar)) {
+                return;
+            }
+
+            $tabel = $segar->getTable();
+            $segar->status_pembayaran = $segar::STATUS_UNPAID;
+            $segar->snap_token        = null;
+
+            if (Schema::hasColumn($tabel, 'midtrans_order_id')) {
+                $segar->midtrans_order_id = $orderId;
+            }
+            if (Schema::hasColumn($tabel, 'midtrans_transaction_id')) {
+                $segar->midtrans_transaction_id = $hasil['transaction_id'] ?? null;
+            }
+            if (Schema::hasColumn($tabel, 'midtrans_payment_type')) {
+                $segar->midtrans_payment_type = $hasil['payment_type'] ?? null;
+            }
+            if (Schema::hasColumn($tabel, 'payment_provider')) {
+                $segar->payment_provider = $hasil['payment_provider'] ?? null;
+            }
+            if (Schema::hasColumn($tabel, 'va_number')) {
+                $segar->va_number = $hasil['va_number'] ?? null;
+            }
+            if (Schema::hasColumn($tabel, 'qr_url')) {
+                $segar->qr_url = $hasil['qr_url'] ?? null;
+            }
+            if (Schema::hasColumn($tabel, 'midtrans_response')) {
+                $segar->midtrans_response = json_encode($hasil['raw'] ?? [], JSON_UNESCAPED_SLASHES);
+            }
+            if (! empty($hasil['expiry_time']) && Schema::hasColumn($tabel, 'pembayaran_kedaluwarsa_pada')) {
+                $segar->pembayaran_kedaluwarsa_pada = $hasil['expiry_time'];
+            }
+
+            $segar->save();
+            $this->catatPercobaan($segar, $segar instanceof PesananProduk ? 'produk' : 'jasa', $orderId, 'pending');
+        });
+    }
+
+    /**
      * Cari pesanan berdasarkan order_id Midtrans.
      *
      * order_id bisa berupa invoice_number (transaksi awal) atau

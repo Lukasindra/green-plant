@@ -6,6 +6,7 @@ use App\Models\Jasa;
 use App\Models\Kategori;
 use App\Models\PesananJasa;
 use App\Services\JadwalJasa;
+use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
 use App\Support\CatatanPesanan;
@@ -83,15 +84,17 @@ class JasaController extends Controller
         $data = $request->validate([
             'qty'           => ['required', 'integer', 'min:1', 'max:10'],
             'jadwal'        => ['required', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s'],
-            'alamat_lokasi' => ['required', 'string', 'max:500'],
-            'catatan'       => ['nullable', 'string', 'max:500'],
+            'alamat_lokasi'    => ['required', 'string', 'max:500'],
+            'catatan'          => ['nullable', 'string', 'max:500'],
+            'payment_provider' => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'qty.required'           => 'Jumlah pengerjaan wajib diisi.',
             'qty.min'                => 'Jumlah pengerjaan minimal 1.',
             'qty.max'                => 'Jumlah pengerjaan maksimal 10.',
             'jadwal.required'        => 'Jadwal pengerjaan wajib dipilih.',
-            'jadwal.date_format'    => 'Gunakan tanggal dan jam pengerjaan dalam WIB.',
+            'jadwal.date_format'     => 'Gunakan tanggal dan jam pengerjaan dalam WIB.',
             'alamat_lokasi.required' => 'Alamat lokasi pengerjaan wajib diisi.',
+            'payment_provider.in'    => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $total = $jasa->harga * $data['qty'];
@@ -137,38 +140,57 @@ class JasaController extends Controller
         CatatanPesanan::catat($pesanan, 'dibuat', 'Pemesanan jasa dibuat, menunggu pembayaran.');
         PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'jasa');
 
+        $paymentProvider = $data['payment_provider'] ?? null;
+        $itemDetails = MidtransService::itemDetails([[
+            'id'    => 'jasa-' . $jasa->id,
+            'nama'  => $jasa->nama,
+            'harga' => $jasa->harga,
+            'qty'   => $data['qty'],
+        ]]);
+        $infoPelanggan = [
+            'nama'  => Auth::user()->nama,
+            'email' => Auth::user()->email,
+            'no_hp' => Auth::user()->no_hp,
+        ];
+
         try {
             $orderId = $pesanan->invoice_number;         // order_id awal = invoice_number
-            $token   = app(MidtransService::class)->snapToken(
-                $orderId,
-                (int) $pesanan->total_bayar,
-                MidtransService::itemDetails([[
-                    'id'    => 'jasa-' . $jasa->id,
-                    'nama'  => $jasa->nama,
-                    'harga' => $jasa->harga,
-                    'qty'   => $data['qty'],
-                ]]),
-                [
-                    'nama'  => Auth::user()->nama,
-                    'email' => Auth::user()->email,
-                    'no_hp' => Auth::user()->no_hp,
-                ],
-                $pesanan->pembayaran_kedaluwarsa_pada
-            );
 
-            // Simpan token + order_id Midtrans (dipakai untuk cek status/webhook).
-            app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
+            if ($paymentProvider !== null) {
+                $hasil = app(MidtransCoreService::class)->charge(
+                    $orderId,
+                    (int) $pesanan->total_bayar,
+                    $paymentProvider,
+                    $itemDetails,
+                    $infoPelanggan,
+                    $pesanan->pembayaran_kedaluwarsa_pada
+                );
+                app(PembayaranService::class)->simpanChargeCore($pesanan, $orderId, $hasil);
+            } else {
+                $token = app(MidtransService::class)->snapToken(
+                    $orderId,
+                    (int) $pesanan->total_bayar,
+                    $itemDetails,
+                    $infoPelanggan,
+                    $pesanan->pembayaran_kedaluwarsa_pada
+                );
+                app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
+            }
         } catch (\Throwable $e) {
-            // Pesanan tetap tersimpan (unpaid, token kosong); user bisa memakai "Coba Bayar Ulang".
+            // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);
 
             return redirect()->route('payment.show', ['tipe' => 'jasa', 'pesanan' => $pesanan->id])
                 ->with('error', $e instanceof \RuntimeException
                     ? $e->getMessage()
-                    : 'Gagal membuat token pembayaran Midtrans. Silakan coba "Coba Bayar Ulang".');
+                    : 'Gagal membuat pembayaran Midtrans. Silakan coba "Coba Bayar Ulang".');
         }
 
+        $pesanSukses = $paymentProvider !== null
+            ? 'Pemesanan jasa berhasil dibuat. Silakan selesaikan pembayaran sesuai instruksi di bawah ini.'
+            : 'Pemesanan jasa berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.';
+
         return redirect()->route('payment.show', ['tipe' => 'jasa', 'pesanan' => $pesanan->id])
-            ->with('status', 'Pemesanan jasa berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.');
+            ->with('status', $pesanSukses);
     }
 }

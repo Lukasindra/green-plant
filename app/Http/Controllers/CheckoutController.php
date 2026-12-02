@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\DetailPesananProduk;
 use App\Models\PesananProduk;
 use App\Models\Produk;
+use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
 use App\Services\ReservasiStokService;
@@ -149,8 +150,10 @@ class CheckoutController extends Controller
 
         $data = $request->validate([
             'alamat_pengiriman' => ['required', 'string', 'max:500'],
+            'payment_provider'  => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
+            'payment_provider.in'        => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $terpilih = $this->ambilTerpilih($request);
@@ -185,7 +188,7 @@ class CheckoutController extends Controller
 
         $idsDibeli = array_map(fn ($b) => (int) $b['produk']->id, $baris);
 
-        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, $idsDibeli);
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, $idsDibeli, $data['payment_provider'] ?? null);
     }
 
     public function storeLangsung(Request $request, Produk $produk): RedirectResponse
@@ -195,10 +198,12 @@ class CheckoutController extends Controller
         $data = $request->validate([
             'alamat_pengiriman' => ['required', 'string', 'max:500'],
             'qty'               => ['required', 'integer', 'min:1', 'max:1000'],
+            'payment_provider'  => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
             'qty.required'               => 'Jumlah pembelian wajib diisi.',
             'qty.min'                    => 'Jumlah pembelian minimal 1.',
+            'payment_provider.in'        => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $qty = (int) $data['qty'];
@@ -218,7 +223,7 @@ class CheckoutController extends Controller
         }
 
         // Checkout langsung tidak menghapus isi keranjang yang sudah ada.
-        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, []);
+        return $this->prosesCheckout($customer, $data['alamat_pengiriman'], $baris, $subtotal, $ongkir, [], $data['payment_provider'] ?? null);
     }
 
     /** @param list<array{produk: Produk, qty: int, subtotal: int}> $baris */
@@ -245,7 +250,7 @@ class CheckoutController extends Controller
      * @param list<array{produk: Produk, qty: int, subtotal: int}> $baris
      * @param list<int> $hapusDariKeranjang
      */
-    private function prosesCheckout(Customer $customer, string $alamatPengiriman, array $baris, int $subtotal, int $ongkir, array $hapusDariKeranjang): RedirectResponse
+    private function prosesCheckout(Customer $customer, string $alamatPengiriman, array $baris, int $subtotal, int $ongkir, array $hapusDariKeranjang, ?string $paymentProvider = null): RedirectResponse
     {
         // Satu record pesanan (status unpaid) + Snap token; stok fisik dipotong setelah
         // Midtrans sukses, tetapi stok sudah direservasi di sini agar tidak overselling.
@@ -314,40 +319,58 @@ class CheckoutController extends Controller
         CatatanPesanan::catat($pesanan, 'dibuat', 'Pesanan dibuat, menunggu pembayaran.');
         PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'produk');
 
+        $itemDetails = MidtransService::itemDetails(
+            collect($baris)->map(fn ($b) => [
+                'id'    => 'produk-' . $b['produk']->id,
+                'nama'  => $b['produk']->nama,
+                'harga' => $b['produk']->harga,
+                'qty'   => $b['qty'],
+            ]),
+            $ongkir
+        );
+        $infoPelanggan = [
+            'nama'  => $akun->nama,
+            'email' => $akun->email,
+            'no_hp' => $akun->no_hp,
+        ];
+
         try {
             $orderId = $pesanan->invoice_number;   // order_id awal = invoice_number
-            $token   = app(MidtransService::class)->snapToken(
-                $orderId,
-                (int) $pesanan->total_bayar,
-                MidtransService::itemDetails(
-                    collect($baris)->map(fn ($b) => [
-                        'id'    => 'produk-' . $b['produk']->id,
-                        'nama'  => $b['produk']->nama,
-                        'harga' => $b['produk']->harga,
-                        'qty'   => $b['qty'],
-                    ]),
-                    $ongkir
-                ),
-                [
-                    'nama'  => $akun->nama,
-                    'email' => $akun->email,
-                    'no_hp' => $akun->no_hp,
-                ],
-                $pesanan->pembayaran_kedaluwarsa_pada
-            );
 
-            // Simpan token + order_id Midtrans (dipakai untuk cek status/webhook).
-            app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
+            if ($paymentProvider !== null) {
+                $hasil = app(MidtransCoreService::class)->charge(
+                    $orderId,
+                    (int) $pesanan->total_bayar,
+                    $paymentProvider,
+                    $itemDetails,
+                    $infoPelanggan,
+                    $pesanan->pembayaran_kedaluwarsa_pada
+                );
+                app(PembayaranService::class)->simpanChargeCore($pesanan, $orderId, $hasil);
+            } else {
+                $token = app(MidtransService::class)->snapToken(
+                    $orderId,
+                    (int) $pesanan->total_bayar,
+                    $itemDetails,
+                    $infoPelanggan,
+                    $pesanan->pembayaran_kedaluwarsa_pada
+                );
+                app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
+            }
         } catch (\Throwable $e) {
-            // Pesanan tetap tersimpan (unpaid, token kosong); user bisa memakai "Coba Bayar Ulang".
+            // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);
 
             return redirect()->route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id])
                 ->with('error', $this->pesanError($e));
         }
 
+        $pesanSukses = $paymentProvider !== null
+            ? 'Pesanan berhasil dibuat. Silakan selesaikan pembayaran sesuai instruksi di bawah ini.'
+            : 'Pesanan berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.';
+
         return redirect()->route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id])
-            ->with('status', 'Pesanan berhasil dibuat. Tekan "Bayar Sekarang" untuk membuka jendela pembayaran Midtrans.');
+            ->with('status', $pesanSukses);
     }
 
     private function pesanError(\Throwable $e): string

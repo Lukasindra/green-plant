@@ -48,6 +48,9 @@ Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow:\nSitemap: 
 Route::post('/midtrans/notifikasi', MidtransNotificationController::class)
     ->name('midtrans.notifikasi')
     ->middleware('throttle:120,1');
+Route::post('/api/midtrans/notification', MidtransNotificationController::class)
+    ->name('api.midtrans.notification')
+    ->middleware('throttle:120,1');
 Route::get('/admin/dashboard', DashboardController::class)->middleware(['auth', 'role:admin'])->name('admin.dashboard');
 
 // Kelola produk (admin)

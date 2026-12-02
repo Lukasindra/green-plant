@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Webhook Midtrans dipanggil server, bukan browser: tidak ada token CSRF.
         $middleware->validateCsrfTokens(except: [
             'midtrans/notifikasi',
+            'api/midtrans/notification',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

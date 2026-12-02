@@ -20,20 +20,6 @@
             <a href="{{ $detail }}" class="hover:text-brand-700">{{ $produk->nama }}</a>
         </h3>
         <p class="mt-0.5 truncate text-xs text-gray-500">{{ $produk->kategori?->nama }}</p>
-        <p class="mt-auto pt-2 text-sm font-semibold text-gray-900">Rp {{ number_format($produk->harga, 0, ',', '.') }}</p>
-
-        @if ($produk->stok > 0)
-            <form method="POST" action="{{ route('keranjang.tambah') }}" class="mt-3">
-                @csrf
-                <input type="hidden" name="produk_id" value="{{ $produk->id }}">
-                <button type="submit" class="w-full rounded-md bg-brand-700 py-2 text-xs font-medium text-white transition hover:bg-brand-800">
-                    + Keranjang
-                </button>
-            </form>
-        @else
-            <button type="button" disabled class="mt-3 w-full cursor-not-allowed rounded-md bg-gray-200 py-2 text-xs font-medium text-gray-500">
-                Stok habis
-            </button>
-        @endif
+        <p class="mt-auto pt-2 text-sm font-semibold text-brand-700">Rp {{ number_format($produk->harga, 0, ',', '.') }}</p>
     </div>
 </div>
