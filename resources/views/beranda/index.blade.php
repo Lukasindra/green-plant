@@ -4,22 +4,35 @@
 
 @section('isi')
 {{-- Hero --}}
-<section class="grid overflow-hidden rounded-3xl border border-brand-200 bg-brand-50 md:grid-cols-2">
-    <div class="self-center p-6 sm:p-10 xl:p-16">
-        <h1 class="max-w-xl text-3xl font-bold leading-tight text-brand-900 sm:text-4xl xl:text-5xl">Tanaman hias dan jasa taman untuk rumahmu</h1>
-        <p class="mt-4 max-w-lg text-sm leading-relaxed text-gray-700 sm:text-base">
+<section class="relative isolate flex min-h-[290px] items-center overflow-hidden rounded-3xl bg-brand-900 sm:min-h-[340px]">
+    <img src="{{ asset('images/brand/green-plant-1200.webp') }}"
+        srcset="{{ asset('images/brand/green-plant-480.webp') }} 480w, {{ asset('images/brand/green-plant-768.webp') }} 768w, {{ asset('images/brand/green-plant-1200.webp') }} 1200w"
+        sizes="(min-width: 1440px) 1408px, 100vw"
+        width="1200" height="800" alt="Monstera dan tanaman tropis dalam pot terakota"
+        class="absolute inset-0 -z-20 h-full w-full object-cover object-center" fetchpriority="high">
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-brand-900/90 via-brand-900/65 to-brand-900/20" aria-hidden="true"></div>
+
+    <div class="max-w-2xl p-6 sm:p-10 lg:p-14">
+        <span class="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-brand-100 backdrop-blur-xs">
+            Tanaman Hias &amp; Jasa Taman
+        </span>
+        <h1 class="mt-3 text-3xl font-bold leading-tight text-white sm:text-4xl lg:text-5xl">
+            Tanaman hias dan jasa taman untuk rumahmu
+        </h1>
+        <p class="mt-3 max-w-lg text-sm leading-relaxed text-brand-50/90 sm:text-base">
             Pilih tanaman untuk ruangmu, atau pesan jasa pembuatan dan perawatan taman sesuai kebutuhan.
         </p>
         <div class="mt-6 flex flex-wrap gap-3">
-            <x-button href="{{ route('produk.index') }}">Jelajahi Produk</x-button>
-            <x-button href="{{ route('jasa.index') }}" varian="outline">Lihat Jasa</x-button>
+            <a href="{{ route('produk.index') }}"
+                class="inline-flex items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-brand-900 shadow-sm transition hover:bg-brand-50">
+                Jelajahi Produk
+            </a>
+            <a href="{{ route('jasa.index') }}"
+                class="inline-flex items-center justify-center rounded-lg border border-white/75 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15">
+                Lihat Jasa
+            </a>
         </div>
     </div>
-    <img src="{{ asset('images/brand/green-plant-768.webp') }}"
-        srcset="{{ asset('images/brand/green-plant-480.webp') }} 480w, {{ asset('images/brand/green-plant-768.webp') }} 768w, {{ asset('images/brand/green-plant-1200.webp') }} 1200w"
-        sizes="(min-width: 1440px) 704px, (min-width: 768px) 50vw, 100vw"
-        width="768" height="512" alt="Monstera dan tanaman tropis dalam pot terakota"
-        class="aspect-[3/2] h-full w-full object-cover" fetchpriority="high">
 </section>
 
 {{-- Produk unggulan --}}

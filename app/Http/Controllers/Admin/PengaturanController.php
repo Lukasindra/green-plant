@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
 use App\Services\JadwalJasa;
+use App\Support\SkemaCache;
 use App\Support\Toko;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class PengaturanController extends Controller
@@ -24,7 +24,7 @@ class PengaturanController extends Controller
 
     public function simpan(Request $request): RedirectResponse
     {
-        if (! Schema::hasTable('pengaturan')) {
+        if (! SkemaCache::adaTabel('pengaturan')) {
             return redirect()
                 ->route('admin.pengaturan.index')
                 ->with('error', 'Pengaturan belum dapat disimpan. Hubungi pengelola aplikasi.');
@@ -48,6 +48,8 @@ class PengaturanController extends Controller
                 Pengaturan::updateOrCreate(['kunci' => $kunci], ['nilai' => json_encode($nilai, JSON_THROW_ON_ERROR)]);
             }
         });
+
+        Toko::bersihkanCache();
 
         return redirect()->route('admin.pengaturan.index')->with('status', 'Pengaturan toko disimpan.');
     }

@@ -4,7 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
-use Illuminate\Support\Facades\Schema;
+use App\Support\SkemaCache;
 use Illuminate\Support\Str;
 
 /**
@@ -20,7 +20,7 @@ trait DibayarViaMidtrans
 
     public function aturBatasPembayaran(?\Illuminate\Support\Carbon $batasJadwal = null): void
     {
-        if (Schema::hasColumn($this->getTable(), 'pembayaran_kedaluwarsa_pada')) {
+        if (SkemaCache::adaKolom($this->getTable(), 'pembayaran_kedaluwarsa_pada')) {
             $batas = now()->addHours((int) config('midtrans.kedaluwarsa_jam', 24));
             if ($batasJadwal && $batasJadwal->lessThan($batas)) {
                 $batas = $batasJadwal->copy()->setTimezone(config('app.timezone'));
@@ -80,8 +80,8 @@ trait DibayarViaMidtrans
         foreach ([PesananProduk::class, PesananJasa::class] as $model) {
             $tabel = (new $model)->getTable();
 
-            if (Schema::hasTable($tabel)
-                && Schema::hasColumn($tabel, 'invoice_number')
+            if (SkemaCache::adaTabel($tabel)
+                && SkemaCache::adaKolom($tabel, 'invoice_number')
                 && $model::query()->where('invoice_number', $invoice)->exists()) {
                 return true;
             }

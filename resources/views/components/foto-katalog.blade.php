@@ -1,10 +1,12 @@
 @props(['tipe', 'foto' => null, 'nama' => '', 'utama' => false, 'sizes' => '(min-width: 1280px) 17vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw'])
 @php
-    $path = \App\Support\FotoKatalog::path($tipe, $foto);
+    $urlEksternal = is_string($foto) && preg_match('#^https?://#i', $foto);
+    $path = $urlEksternal ? null : \App\Support\FotoKatalog::path($tipe, $foto);
     $varian = $path ? \App\Support\FotoKatalog::varianTampil($path) : [];
+    $src = $urlEksternal ? $foto : ($path ? asset($varian[640] ?? $path) : null);
 @endphp
-@if ($path)
-    <img src="{{ asset($varian[640] ?? $path) }}" alt="{{ $nama }}" class="h-full w-full object-cover"
+@if ($src)
+    <img src="{{ $src }}" alt="{{ $nama }}" class="h-full w-full object-cover"
         @if ($varian)
             srcset="{{ collect($varian)->map(fn ($file, $width) => asset($file).' '.$width.'w')->implode(', ') }}"
             sizes="{{ $sizes }}"

@@ -48,63 +48,69 @@ Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow:\nSitemap: 
 Route::post('/midtrans/notifikasi', MidtransNotificationController::class)
     ->name('midtrans.notifikasi')
     ->middleware('throttle:120,1');
-Route::get('/admin/dashboard', DashboardController::class)->middleware(['auth', 'role:admin'])->name('admin.dashboard');
+Route::post('/api/midtrans/notification', MidtransNotificationController::class)
+    ->name('api.midtrans.notification')
+    ->middleware('throttle:120,1');
+// Panel admin: seluruh rute dilindungi middleware auth + role:admin
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
-// Kelola produk (admin)
-Route::get('/admin/produk', [AdminProdukController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.produk.index');
-Route::get('/admin/produk/tambah', [AdminProdukController::class, 'create'])->middleware(['auth', 'role:admin'])->name('admin.produk.create');
-Route::post('/admin/produk', [AdminProdukController::class, 'store'])->middleware(['auth', 'role:admin'])->name('admin.produk.store');
-Route::get('/admin/produk/{produk}/edit', [AdminProdukController::class, 'edit'])->middleware(['auth', 'role:admin'])->name('admin.produk.edit');
-Route::put('/admin/produk/{produk}', [AdminProdukController::class, 'update'])->middleware(['auth', 'role:admin'])->name('admin.produk.update');
-Route::delete('/admin/produk/{produk}', [AdminProdukController::class, 'destroy'])->middleware(['auth', 'role:admin'])->name('admin.produk.destroy');
+    // Kelola produk
+    Route::get('/produk', [AdminProdukController::class, 'index'])->name('produk.index');
+    Route::get('/produk/tambah', [AdminProdukController::class, 'create'])->name('produk.create');
+    Route::post('/produk', [AdminProdukController::class, 'store'])->name('produk.store');
+    Route::get('/produk/{produk}/edit', [AdminProdukController::class, 'edit'])->name('produk.edit');
+    Route::put('/produk/{produk}', [AdminProdukController::class, 'update'])->name('produk.update');
+    Route::delete('/produk/{produk}', [AdminProdukController::class, 'destroy'])->name('produk.destroy');
 
-// Kelola jasa (admin)
-Route::get('/admin/jasa', [AdminJasaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.jasa.index');
-Route::get('/admin/jasa/tambah', [AdminJasaController::class, 'create'])->middleware(['auth', 'role:admin'])->name('admin.jasa.create');
-Route::post('/admin/jasa', [AdminJasaController::class, 'store'])->middleware(['auth', 'role:admin'])->name('admin.jasa.store');
-Route::get('/admin/jasa/{jasa}/edit', [AdminJasaController::class, 'edit'])->middleware(['auth', 'role:admin'])->name('admin.jasa.edit');
-Route::put('/admin/jasa/{jasa}', [AdminJasaController::class, 'update'])->middleware(['auth', 'role:admin'])->name('admin.jasa.update');
-Route::delete('/admin/jasa/{jasa}', [AdminJasaController::class, 'destroy'])->middleware(['auth', 'role:admin'])->name('admin.jasa.destroy');
+    // Kelola jasa
+    Route::get('/jasa', [AdminJasaController::class, 'index'])->name('jasa.index');
+    Route::get('/jasa/tambah', [AdminJasaController::class, 'create'])->name('jasa.create');
+    Route::post('/jasa', [AdminJasaController::class, 'store'])->name('jasa.store');
+    Route::get('/jasa/{jasa}/edit', [AdminJasaController::class, 'edit'])->name('jasa.edit');
+    Route::put('/jasa/{jasa}', [AdminJasaController::class, 'update'])->name('jasa.update');
+    Route::delete('/jasa/{jasa}', [AdminJasaController::class, 'destroy'])->name('jasa.destroy');
 
-// Admin: kelola kategori produk dan jasa
-Route::get('/admin/kategori', [AdminKategoriController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.kategori.index');
-Route::get('/admin/kategori/tambah', [AdminKategoriController::class, 'create'])->middleware(['auth', 'role:admin'])->name('admin.kategori.create');
-Route::post('/admin/kategori', [AdminKategoriController::class, 'store'])->middleware(['auth', 'role:admin'])->name('admin.kategori.store');
-Route::get('/admin/kategori/{kategori}/edit', [AdminKategoriController::class, 'edit'])->middleware(['auth', 'role:admin'])->name('admin.kategori.edit');
-Route::put('/admin/kategori/{kategori}', [AdminKategoriController::class, 'update'])->middleware(['auth', 'role:admin'])->name('admin.kategori.update');
-Route::delete('/admin/kategori/{kategori}', [AdminKategoriController::class, 'destroy'])->middleware(['auth', 'role:admin'])->name('admin.kategori.destroy');
+    // Kelola kategori produk dan jasa
+    Route::get('/kategori', [AdminKategoriController::class, 'index'])->name('kategori.index');
+    Route::get('/kategori/tambah', [AdminKategoriController::class, 'create'])->name('kategori.create');
+    Route::post('/kategori', [AdminKategoriController::class, 'store'])->name('kategori.store');
+    Route::get('/kategori/{kategori}/edit', [AdminKategoriController::class, 'edit'])->name('kategori.edit');
+    Route::put('/kategori/{kategori}', [AdminKategoriController::class, 'update'])->name('kategori.update');
+    Route::delete('/kategori/{kategori}', [AdminKategoriController::class, 'destroy'])->name('kategori.destroy');
 
-// Kelola pesanan (admin): produk & jasa — pembayaran diverifikasi Midtrans, admin fokus pengiriman/pengerjaan
-Route::get('/admin/pesanan', [AdminPesananController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.index');
-Route::get('/admin/pesanan/produk/{pesanan}', [AdminPesananController::class, 'showProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.show');
-Route::get('/admin/pesanan/jasa/{pesanan}', [AdminPesananController::class, 'showJasa'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.jasa.show');
-Route::get('/admin/pesanan/jasa/{pesanan}/slot', [AdminPesananController::class, 'slotJasa'])->middleware(['auth', 'role:admin', 'throttle:60,1'])->name('admin.pesanan.jasa.slot');
-Route::get('/admin/pesanan/produk/{pesanan}/invoice', [AdminPesananController::class, 'invoiceProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.invoice');
-Route::get('/admin/pesanan/jasa/{pesanan}/invoice', [AdminPesananController::class, 'invoiceJasa'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.jasa.invoice');
-Route::post('/admin/pesanan/produk/{pesanan}/aksi', [AdminPesananController::class, 'aksiProduk'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.produk.aksi');
-Route::post('/admin/pesanan/jasa/{pesanan}/aksi', [AdminPesananController::class, 'aksiJasa'])->middleware(['auth', 'role:admin'])->name('admin.pesanan.jasa.aksi');
+    // Kelola pesanan produk & jasa — pembayaran diverifikasi Midtrans, admin fokus pengiriman/pengerjaan
+    Route::get('/pesanan', [AdminPesananController::class, 'index'])->name('pesanan.index');
+    Route::get('/pesanan/produk/{pesanan}', [AdminPesananController::class, 'showProduk'])->name('pesanan.produk.show');
+    Route::get('/pesanan/jasa/{pesanan}', [AdminPesananController::class, 'showJasa'])->name('pesanan.jasa.show');
+    Route::get('/pesanan/jasa/{pesanan}/slot', [AdminPesananController::class, 'slotJasa'])->middleware('throttle:60,1')->name('pesanan.jasa.slot');
+    Route::get('/pesanan/produk/{pesanan}/invoice', [AdminPesananController::class, 'invoiceProduk'])->name('pesanan.produk.invoice');
+    Route::get('/pesanan/jasa/{pesanan}/invoice', [AdminPesananController::class, 'invoiceJasa'])->name('pesanan.jasa.invoice');
+    Route::post('/pesanan/produk/{pesanan}/aksi', [AdminPesananController::class, 'aksiProduk'])->name('pesanan.produk.aksi');
+    Route::post('/pesanan/jasa/{pesanan}/aksi', [AdminPesananController::class, 'aksiJasa'])->name('pesanan.jasa.aksi');
 
-// Pembayaran (admin): fokus verifikasi bukti bayar & COD
-Route::get('/admin/pembayaran', [AdminPembayaranController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pembayaran.index');
+    // Pembayaran (rekap & pemantauan status pembayaran)
+    Route::get('/pembayaran', [AdminPembayaranController::class, 'index'])->name('pembayaran.index');
 
-// Pengiriman (admin): penugasan kurir & pelacakan status
-Route::get('/admin/pengiriman', [AdminPengirimanController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pengiriman.index');
-Route::post('/admin/pengiriman/{pesanan}/aksi', [AdminPengirimanController::class, 'aksi'])->middleware(['auth', 'role:admin'])->name('admin.pengiriman.aksi');
+    // Pengiriman (penugasan kurir & pelacakan status)
+    Route::get('/pengiriman', [AdminPengirimanController::class, 'index'])->name('pengiriman.index');
+    Route::post('/pengiriman/{pesanan}/aksi', [AdminPengirimanController::class, 'aksi'])->name('pengiriman.aksi');
 
-// Laporan (admin): rekap penjualan produk & jasa per periode
-Route::get('/admin/laporan', [AdminLaporanController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.laporan.index');
+    // Laporan (rekap penjualan produk & jasa per periode)
+    Route::get('/laporan', [AdminLaporanController::class, 'index'])->name('laporan.index');
 
-// Pengguna (admin): kelola akun admin/kurir/customer
-Route::get('/admin/pengguna', [AdminPenggunaController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.index');
-Route::get('/admin/pengguna/tambah', [AdminPenggunaController::class, 'create'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.create');
-Route::post('/admin/pengguna', [AdminPenggunaController::class, 'store'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.store');
-Route::get('/admin/pengguna/{pengguna}/edit', [AdminPenggunaController::class, 'edit'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.edit');
-Route::put('/admin/pengguna/{pengguna}', [AdminPenggunaController::class, 'update'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.update');
-Route::delete('/admin/pengguna/{pengguna}', [AdminPenggunaController::class, 'destroy'])->middleware(['auth', 'role:admin'])->name('admin.pengguna.destroy');
+    // Pengguna (kelola akun admin/kurir/customer)
+    Route::get('/pengguna', [AdminPenggunaController::class, 'index'])->name('pengguna.index');
+    Route::get('/pengguna/tambah', [AdminPenggunaController::class, 'create'])->name('pengguna.create');
+    Route::post('/pengguna', [AdminPenggunaController::class, 'store'])->name('pengguna.store');
+    Route::get('/pengguna/{pengguna}/edit', [AdminPenggunaController::class, 'edit'])->name('pengguna.edit');
+    Route::put('/pengguna/{pengguna}', [AdminPenggunaController::class, 'update'])->name('pengguna.update');
+    Route::delete('/pengguna/{pengguna}', [AdminPenggunaController::class, 'destroy'])->name('pengguna.destroy');
 
-// Pengaturan (admin): ongkir, rekening transfer & e-wallet toko
-Route::get('/admin/pengaturan', [AdminPengaturanController::class, 'index'])->middleware(['auth', 'role:admin'])->name('admin.pengaturan.index');
-Route::put('/admin/pengaturan', [AdminPengaturanController::class, 'simpan'])->middleware(['auth', 'role:admin'])->name('admin.pengaturan.simpan');
+    // Pengaturan toko (ongkir, informasi toko, dll.)
+    Route::get('/pengaturan', [AdminPengaturanController::class, 'index'])->name('pengaturan.index');
+    Route::put('/pengaturan', [AdminPengaturanController::class, 'simpan'])->name('pengaturan.simpan');
+});
 
 // Kurir: daftar pengantaran milik sendiri dan tandai selesai
 Route::middleware(['auth', 'role:kurir'])->prefix('kurir')->name('kurir.')->group(function () {

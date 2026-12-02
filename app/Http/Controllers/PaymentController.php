@@ -6,6 +6,7 @@ use App\Exceptions\StokTidakCukup;
 use App\Models\Akun;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
 use App\Services\ReservasiStokService;
@@ -140,7 +141,14 @@ class PaymentController extends Controller
         $pesanan = $this->temukan($tipe, $pesanan);
         $this->otorisasi($request, $pesanan);
 
-        return DB::transaction(function () use ($pesanan, $tipe): RedirectResponse {
+        $data = $request->validate([
+            'payment_provider' => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
+        ], [
+            'payment_provider.in' => 'Metode pembayaran yang dipilih tidak valid.',
+        ]);
+        $providerDipilih = $data['payment_provider'] ?? null;
+
+        return DB::transaction(function () use ($pesanan, $tipe, $providerDipilih): RedirectResponse {
             $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
             if ($this->pembayaran->dibatalkan($segar)) {
                 return $this->keShow($tipe, $segar)->with('error', 'Pesanan ini sudah dibatalkan.');
@@ -149,28 +157,43 @@ class PaymentController extends Controller
                 return $this->keSukses($tipe, $segar)->with('error', 'Pembayaran pesanan ini sudah ditutup.');
             }
 
+            $gantiMetode = $providerDipilih !== null;
+
             if (filled($segar->getAttribute('midtrans_order_id')) || filled($segar->snap_token)) {
                 $hasil = $this->pembayaran->sinkronkan($segar, $tipe);
                 if ($hasil['status'] === 'paid' || $hasil['status'] === 'refunded') {
                     return $this->keSukses($tipe, $segar)->with('info', 'Status pembayaran sudah diperbarui.');
                 }
 
-                if (($hasil['belum_ada'] ?? false) && filled($segar->snap_token)) {
-                    return $this->keShow($tipe, $segar)->with('info', 'Gunakan tombol Bayar Sekarang untuk membuka sesi pembayaran yang tersedia.');
-                }
+                if (! $gantiMetode) {
+                    if (($hasil['belum_ada'] ?? false) && filled($segar->snap_token)) {
+                        return $this->keShow($tipe, $segar)->with('info', 'Gunakan tombol Bayar Sekarang untuk membuka sesi pembayaran yang tersedia.');
+                    }
 
-                if ($hasil['status'] !== 'failed' && ! ($hasil['belum_ada'] ?? false)) {
-                    return $this->keShow($tipe, $segar)->with('error', 'Pembayaran sebelumnya masih aktif atau belum bisa dipastikan. Tunggu konfirmasi Midtrans.');
+                    if ($hasil['status'] !== 'failed' && ! ($hasil['belum_ada'] ?? false)) {
+                        return $this->keShow($tipe, $segar)->with('error', 'Pembayaran sebelumnya masih aktif atau belum bisa dipastikan. Tunggu konfirmasi Midtrans.');
+                    }
                 }
 
                 $segar->refresh();
             }
+
+            $providerAkhir = $providerDipilih ?? $segar->getAttribute('payment_provider');
 
             try {
                 if ($segar instanceof PesananProduk) {
                     app(ReservasiStokService::class)->pastikanUntukBayarUlang($segar);
                 }
                 $orderId = $this->invoiceUntukMidtrans($segar).'-'.Str::lower(Str::random(12));
+
+                if (filled($providerAkhir)) {
+                    $hasilCharge = $this->chargeCore($tipe, $segar, $orderId, (string) $providerAkhir);
+                    $this->pembayaran->simpanChargeCore($segar, $orderId, $hasilCharge);
+
+                    return $this->keShow($tipe, $segar)
+                        ->with('status', 'Instruksi pembayaran ' . MidtransCoreService::labelProvider((string) $providerAkhir) . ' berhasil dibuat.');
+                }
+
                 $token = $this->mintaToken($tipe, $segar, $orderId);
             } catch (StokTidakCukup $e) {
                 return $this->keShow($tipe, $segar)->with('error', $e->getMessage());
@@ -198,6 +221,40 @@ class PaymentController extends Controller
         }
 
         return $pesanan->invoice_number;
+    }
+
+    private function chargeCore(string $tipe, $pesanan, string $orderId, string $provider): array
+    {
+        /** @var Akun $akun */
+        $akun = Auth::user();
+        $core = app(MidtransCoreService::class);
+
+        if ($tipe === 'jasa') {
+            $baris = $pesanan->detail()->with('jasa')->get()->map(fn ($d) => [
+                'id'    => 'jasa-' . $d->jasa_id,
+                'nama'  => $d->jasa?->nama ?? 'Jasa',
+                'harga' => (int) $d->harga,
+                'qty'   => (int) $d->qty,
+            ]);
+            $itemDetails = MidtransService::itemDetails($baris);
+        } else {
+            $baris = $pesanan->detail()->with('produk')->get()->map(fn ($d) => [
+                'id'    => 'produk-' . $d->produk_id,
+                'nama'  => $d->produk?->nama ?? 'Produk',
+                'harga' => (int) $d->harga,
+                'qty'   => (int) $d->qty,
+            ]);
+            $itemDetails = MidtransService::itemDetails($baris, (int) $pesanan->ongkir);
+        }
+
+        return $core->charge(
+            $orderId,
+            (int) $pesanan->total_bayar,
+            $provider,
+            $itemDetails,
+            ['nama' => $akun->nama, 'email' => $akun->email, 'no_hp' => $akun->no_hp],
+            $pesanan->pembayaran_kedaluwarsa_pada
+        );
     }
 
     private function mintaToken(string $tipe, $pesanan, string $orderId): string

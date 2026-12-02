@@ -8,9 +8,9 @@ use App\Models\PesananProduk;
 use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianPesanan;
+use App\Support\SkemaCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -22,7 +22,7 @@ class PengirimanController extends Controller
             ? $request->query('status')
             : 'siap';
 
-        $punyaKolomStatus = Schema::hasColumn('pesanan_produk', 'status_pesanan');
+        $punyaKolomStatus = SkemaCache::adaKolom('pesanan_produk', 'status_pesanan');
 
         $query = PesananProduk::query()
             ->with(['customer.akun', 'detail', 'kurir.akun'])
@@ -71,7 +71,7 @@ class PengirimanController extends Controller
 
     private function ubahPengiriman(Request $request, PesananProduk $pesanan): \Illuminate\Http\RedirectResponse
     {
-        $punyaKolomStatus = Schema::hasColumn((new PesananProduk)->getTable(), 'status_pesanan');
+        $punyaKolomStatus = SkemaCache::adaKolom((new PesananProduk)->getTable(), 'status_pesanan');
         $statusPesanan = $punyaKolomStatus ? ($pesanan->status_pesanan ?? 'diproses') : 'diproses';
         $lunas = $pesanan->status_pembayaran === 'paid';
 
@@ -134,7 +134,7 @@ class PengirimanController extends Controller
         if ($punyaKolomStatus) {
             $pesanan->status_pesanan = 'selesai';
         }
-        if (Schema::hasColumn((new PesananProduk)->getTable(), 'tanggal_selesai')) {
+        if (SkemaCache::adaKolom((new PesananProduk)->getTable(), 'tanggal_selesai')) {
             $pesanan->tanggal_selesai = now();
         }
 

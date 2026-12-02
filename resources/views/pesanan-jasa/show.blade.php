@@ -16,6 +16,24 @@
 
 <div class="grid items-start gap-6 lg:grid-cols-2">
 
+    @if ($pesanan->relationLoaded('riwayat') && $pesanan->riwayat->isNotEmpty())
+        <section class="rounded-xl border border-gray-200 bg-white p-5" aria-label="Riwayat pesanan">
+            <h2 class="mb-4 text-sm font-semibold">Riwayat Pesanan</h2>
+            <ol class="space-y-3 border-l border-gray-200 pl-4">
+                @foreach ($pesanan->riwayat->sortByDesc('created_at') as $r)
+                    <li class="relative">
+                        <span class="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600"></span>
+                        <p class="text-sm font-medium">{{ \App\Support\CatatanPesanan::label($r->status) }}</p>
+                        @if ($r->keterangan)
+                            <p class="text-xs text-gray-500">{{ $r->keterangan }}</p>
+                        @endif
+                        <p class="text-xs text-gray-600">{{ $r->created_at?->translatedFormat('d M Y H:i') }}</p>
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    @endif
+
     {{-- Detail pesanan --}}
     <section class="rounded-xl border border-gray-200 bg-white p-5">
         <h2 class="mb-3 text-sm font-semibold">Detail Pesanan</h2>
@@ -45,23 +63,5 @@
             </div>
         </dl>
     </section>
-
-    @if ($pesanan->relationLoaded('riwayat') && $pesanan->riwayat->isNotEmpty())
-        <section class="rounded-xl border border-gray-200 bg-white p-5" aria-label="Riwayat pesanan">
-            <h2 class="mb-4 text-sm font-semibold">Riwayat Pesanan</h2>
-            <ol class="space-y-3 border-l border-gray-200 pl-4">
-                @foreach ($pesanan->riwayat->sortByDesc('created_at') as $r)
-                    <li class="relative">
-                        <span class="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600"></span>
-                        <p class="text-sm font-medium">{{ \App\Support\CatatanPesanan::label($r->status) }}</p>
-                        @if ($r->keterangan)
-                            <p class="text-xs text-gray-500">{{ $r->keterangan }}</p>
-                        @endif
-                        <p class="text-xs text-gray-600">{{ $r->created_at?->translatedFormat('d M Y H:i') }}</p>
-                    </li>
-                @endforeach
-            </ol>
-        </section>
-    @endif
 </div>
 @endsection

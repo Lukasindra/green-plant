@@ -223,7 +223,7 @@ class KeandalanOperasionalTest extends TestCase
         $this->actingAs($pelanggan)->withSession(['cart' => [$produk->id => 1]])
             ->get(route('checkout.index'))
             ->assertOk()->assertSee('aria-current="step"', false)
-            ->assertSee('Lanjut ke Pembayaran');
+            ->assertSee('Bayar Sekarang');
 
         [, $pesanan] = $this->checkoutProduk();
         $this->get(route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan, 'menunggu' => 1]))

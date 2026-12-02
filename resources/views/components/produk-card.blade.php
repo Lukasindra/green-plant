@@ -20,7 +20,7 @@
             <a href="{{ $detail }}" class="hover:text-brand-700">{{ $produk->nama }}</a>
         </h3>
         <p class="mt-0.5 truncate text-xs text-gray-500">{{ $produk->kategori?->nama }}</p>
-        <p class="mt-auto pt-2 text-sm font-semibold text-gray-900">Rp {{ number_format($produk->harga, 0, ',', '.') }}</p>
+        <p class="mt-auto pt-2 text-sm font-semibold text-brand-700">Rp {{ number_format($produk->harga, 0, ',', '.') }}</p>
 
         @if ($produk->stok > 0)
             <form method="POST" action="{{ route('keranjang.tambah') }}" class="mt-3">

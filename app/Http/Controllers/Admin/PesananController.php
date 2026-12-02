@@ -12,12 +12,12 @@ use App\Support\CatatanPesanan;
 use App\Support\DaftarPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianPesanan;
+use App\Support\SkemaCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class PesananController extends Controller
@@ -31,7 +31,7 @@ class PesananController extends Controller
         $status = $request->query('status');
         $status = is_string($status) ? $status : null;
         $kata = PencarianPesanan::kata($request);
-        $tinjau = $request->boolean('tinjau') && Schema::hasTable('transaksi_midtrans');
+        $tinjau = $request->boolean('tinjau') && SkemaCache::adaTabel('transaksi_midtrans');
         $pesanan = $this->ambilPesanan($tipe, $status, $kata, $tinjau);
 
         return view('admin.pesanan.index', [
@@ -47,7 +47,7 @@ class PesananController extends Controller
     {
         $pesanan->load('detail.produk', 'customer.akun');
 
-        if (Schema::hasTable('riwayat_pesanan')) {
+        if (SkemaCache::adaTabel('riwayat_pesanan')) {
             $pesanan->load('riwayat');
         }
 
@@ -62,7 +62,7 @@ class PesananController extends Controller
     {
         $pesanan->load('detail.jasa', 'customer.akun');
 
-        if (Schema::hasTable('riwayat_pesanan')) {
+        if (SkemaCache::adaTabel('riwayat_pesanan')) {
             $pesanan->load('riwayat');
         }
 
@@ -96,7 +96,7 @@ class PesananController extends Controller
 
     private function transaksi(PesananProduk|PesananJasa $pesanan): \Illuminate\Support\Collection
     {
-        $transaksi = Schema::hasTable('transaksi_midtrans') ? $pesanan->transaksiMidtrans()->latest('id')->get() : collect();
+        $transaksi = SkemaCache::adaTabel('transaksi_midtrans') ? $pesanan->transaksiMidtrans()->latest('id')->get() : collect();
         $aktif = $pesanan->getAttribute('midtrans_order_id') ?: ($pesanan->snap_token ? $pesanan->invoice_number : null);
         if ($aktif && ! $transaksi->contains('order_id', $aktif)) {
             $transaksi->prepend(new \App\Models\TransaksiMidtrans(['order_id' => $aktif, 'status' => $pesanan->status_pembayaran]));
@@ -156,7 +156,7 @@ class PesananController extends Controller
             if (in_array($status, ['unpaid', 'paid', 'failed', 'refunded'], true)) {
                 $query->where('status_pembayaran', $status);
             } elseif (in_array($status, ['dijadwalkan', 'dikerjakan', 'dikirim', 'selesai', 'dibatalkan', 'perlu_tindakan'], true)) {
-                if (Schema::hasColumn((new $model)->getTable(), 'status_pesanan')) {
+                if (SkemaCache::adaKolom((new $model)->getTable(), 'status_pesanan')) {
                     $query->where('status_pesanan', $status);
                 } else {
                     // Tabel tidak punya kolom status pesanan: hasil kosong
@@ -210,7 +210,7 @@ class PesananController extends Controller
 
     private function terapkanStatus(Request $request, PesananProduk|PesananJasa $pesanan, string $tipe, mixed $aksi): RedirectResponse
     {
-        $punyaStatusPesanan = Schema::hasColumn($pesanan->getTable(), 'status_pesanan');
+        $punyaStatusPesanan = SkemaCache::adaKolom($pesanan->getTable(), 'status_pesanan');
         $statusPesanan = $punyaStatusPesanan ? ($pesanan->status_pesanan ?? 'diproses') : 'diproses';
         $lunas = $pesanan->status_pembayaran === 'paid';
         $dibatalkan = $punyaStatusPesanan && $statusPesanan === 'dibatalkan';
@@ -235,7 +235,7 @@ class PesananController extends Controller
         }
 
         // Catat admin yang memproses bila struktur data mendukung
-        if (Schema::hasColumn($pesanan->getTable(), 'admin_id') && $request->user()?->karyawan) {
+        if (SkemaCache::adaKolom($pesanan->getTable(), 'admin_id') && $request->user()?->karyawan) {
             $pesanan->admin_id = $request->user()->karyawan->id;
         }
 
@@ -329,7 +329,7 @@ class PesananController extends Controller
         if ($punyaStatusPesanan) {
             $pesanan->status_pesanan = 'selesai';
         }
-        if (Schema::hasColumn($pesanan->getTable(), 'tanggal_selesai')) {
+        if (SkemaCache::adaKolom($pesanan->getTable(), 'tanggal_selesai')) {
             $pesanan->tanggal_selesai = now();
         }
 

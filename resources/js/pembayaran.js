@@ -1,7 +1,64 @@
 document.querySelectorAll('[data-pembayaran]').forEach(pasangPembayaran);
+document.querySelectorAll('#hitung-mundur[data-expiry]').forEach(pasangHitungMundur);
+
+function pasangHitungMundur(timer) {
+    const batas = Date.parse(timer.dataset.expiry);
+    if (!Number.isFinite(batas)) return;
+
+    function render() {
+        const sisa = Math.max(0, Math.ceil((batas - Date.now()) / 1000));
+        timer.textContent = [Math.floor(sisa / 3600), Math.floor((sisa % 3600) / 60), sisa % 60]
+            .map((bagian) => String(bagian).padStart(2, '0')).join(':');
+        return sisa > 0;
+    }
+
+    if (render()) {
+        const interval = setInterval(() => {
+            if (!render()) clearInterval(interval);
+        }, 1000);
+    }
+}
+
+async function salinTeks(teks) {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(teks);
+        return;
+    }
+
+    const fokus = document.activeElement;
+    const kolom = document.createElement('textarea');
+    kolom.value = teks;
+    kolom.readOnly = true;
+    kolom.className = 'sr-only';
+    document.body.append(kolom);
+    kolom.select();
+    try {
+        if (!document.execCommand('copy')) throw new Error('Gagal menyalin');
+    } finally {
+        kolom.remove();
+        fokus?.focus({ preventScroll: true });
+    }
+}
+
+function pasangTombolSalin(tombol) {
+    const label = tombol.textContent.trim();
+    let pengaturWaktu;
+    tombol.addEventListener('click', async () => {
+        clearTimeout(pengaturWaktu);
+        try {
+            await salinTeks(tombol.dataset.salin);
+            tombol.textContent = 'Tersalin';
+        } catch {
+            tombol.textContent = 'Gagal menyalin';
+        }
+        pengaturWaktu = setTimeout(() => { tombol.textContent = label; }, 1800);
+    });
+}
 
 function pasangPembayaran(panel) {
     const { urlStatus, urlKembali, urlDetail, token } = panel.dataset;
+    const modeCore = panel.dataset.modeCore === 'true';
+    panel.querySelectorAll('[data-salin]').forEach(pasangTombolSalin);
     const label = panel.querySelector('#label-status-bayar');
     const pesan = panel.querySelector('#pesan-status-bayar');
     const tombol = panel.querySelector('#tombol-bayar');
@@ -45,7 +102,7 @@ function pasangPembayaran(panel) {
 
             if (['paid', 'refunded', 'dibatalkan'].includes(data.status)) {
                 window.location.assign(urlDetail);
-            } else if (data.status === 'failed' && token) {
+            } else if (data.status === 'failed' && (modeCore || token)) {
                 window.location.replace(urlKembali);
             } else if (data.status === 'pending' && token) {
                 konfirmasi = konfirmasi || !data.belum_ada;
@@ -54,6 +111,8 @@ function pasangPembayaran(panel) {
                 } else if (manual) {
                     tulis('Menunggu pembayaran', 'Midtrans belum menerima transaksi. Gunakan Bayar Sekarang untuk melanjutkan.');
                 }
+            } else if (manual && data.status === 'pending' && modeCore) {
+                tulis(label.textContent.trim(), 'Pembayaran belum dikonfirmasi Midtrans. Jika sudah membayar, periksa kembali beberapa saat lagi.');
             } else if (manual && !['pending', 'failed'].includes(data.status)) {
                 tulis(label.textContent.trim(), 'Status terbaru belum dapat diperiksa. Coba lagi beberapa saat.');
             }
@@ -117,7 +176,7 @@ function pasangPembayaran(panel) {
         });
     }
 
-    if (token) {
+    if (modeCore || token) {
         setInterval(cek, 7000);
         document.addEventListener('visibilitychange', () => cek());
         cek();
