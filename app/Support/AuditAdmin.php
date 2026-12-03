@@ -15,6 +15,8 @@ use App\Models\Retur;
 use App\Models\Ulasan;
 use App\Models\Voucher;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class AuditAdmin
 {
@@ -47,6 +49,37 @@ class AuditAdmin
         $this->catat($model, 'hapus', $model->getRawOriginal(), []);
     }
 
+    public static function sesi(?object $akun, string $aksi): void
+    {
+        if (! $akun instanceof Akun || ! $akun->isAdmin()) {
+            return;
+        }
+
+        try {
+            if (SkemaCache::adaTabel('log_admin')) {
+                self::simpan($akun, $aksi, 'akun', $akun->id, []);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Event sesi admin tidak dapat dicatat.', ['aksi' => $aksi, 'exception' => $e::class]);
+        }
+    }
+
+    public static function perubahanAman(string $model, array $perubahan): array
+    {
+        foreach (self::MODEL as [$nama, $terbuka, $terbatas]) {
+            if ($model === $nama) {
+                $hasil = array_intersect_key($perubahan, array_flip($terbuka));
+                foreach (array_keys(array_intersect_key($perubahan, array_flip($terbatas))) as $kolom) {
+                    $hasil[$kolom] = ['tercatat' => true];
+                }
+
+                return $hasil;
+            }
+        }
+
+        return [];
+    }
+
     private function catat(Model $model, string $aksi, array $sebelum, array $sesudah): void
     {
         if (! request()->routeIs('admin.*') || ! request()->user()?->isAdmin() || ! SkemaCache::adaTabel('log_admin')) {
@@ -70,11 +103,16 @@ class AuditAdmin
             return;
         }
 
+        self::simpan(request()->user(), $aksi, $nama, $model->getKey(), $perubahan);
+    }
+
+    private static function simpan(Akun $akun, string $aksi, string $nama, int $id, array $perubahan): void
+    {
         LogAdmin::create([
-            'akun_id' => request()->user()->id,
+            'akun_id' => $akun->id,
             'aksi' => $aksi,
             'model' => $nama,
-            'model_id' => $model->getKey(),
+            'model_id' => $id,
             'perubahan' => $perubahan,
             'ip' => request()->ip(),
             'user_agent' => mb_substr(mb_scrub((string) request()->userAgent()), 0, 500),

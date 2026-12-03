@@ -8,8 +8,10 @@ use App\Models\Produk;
 use App\Support\SkemaCache;
 use App\Support\Waktu;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -45,6 +47,34 @@ class MutasiStokController extends Controller
         }, 'kartu-stok-'.now(Waktu::WIB)->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    public function opname(Request $request): RedirectResponse
+    {
+        abort_unless(SkemaCache::adaTabel('mutasi_stok'), 503);
+        $data = $request->validate([
+            'produk_id' => ['required', 'integer', 'min:1', 'exists:produk,id'],
+            'stok_fisik' => ['required', 'integer', 'between:0,2147483647'],
+            'catatan_opname' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $berubah = DB::transaction(function () use ($data): bool {
+            $produk = Produk::lockForUpdate()->findOrFail($data['produk_id']);
+            $stokSebelum = $produk->stok;
+            $stokFisik = (int) $data['stok_fisik'];
+            if ($stokFisik === $stokSebelum) {
+                return false;
+            }
+
+            $produk->stok = $stokFisik;
+            $produk->save();
+            MutasiStok::catat($produk, $stokSebelum, 'opname', catatan: $data['catatan_opname'] ?? 'Penyesuaian hasil hitung fisik.');
+
+            return true;
+        });
+
+        return redirect()->route('admin.stok.index', ['produk' => $data['produk_id'], 'tipe' => 'opname'])
+            ->with('status', $berubah ? 'Hasil stock opname dicatat.' : 'Stok fisik sudah sesuai dengan stok sistem.');
+    }
+
     private function filter(Request $request): array
     {
         abort_unless(SkemaCache::adaTabel('mutasi_stok'), 503);
@@ -53,6 +83,7 @@ class MutasiStokController extends Controller
             'produk' => ['nullable', 'integer', 'min:1'],
             'dari' => ['nullable', 'date_format:Y-m-d'],
             'sampai' => ['nullable', 'date_format:Y-m-d'],
+            'tipe' => ['nullable', 'in:masuk,keluar,penyesuaian,opname'],
         ]);
     }
 
@@ -61,6 +92,9 @@ class MutasiStokController extends Controller
         $query = MutasiStok::query();
         if (! empty($filter['produk'])) {
             $query->where('produk_id', $filter['produk']);
+        }
+        if (! empty($filter['tipe'])) {
+            $query->where('tipe', $filter['tipe']);
         }
         if (! empty($filter['dari'])) {
             $query->where('created_at', '>=', Carbon::parse($filter['dari'], Waktu::WIB)->utc());

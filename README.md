@@ -154,11 +154,16 @@ keputusan tersendiri.
 ## Fitur pelanggan dan operasional
 
 - Pembeli bisa mengulas produk atau jasa dari detail pesanan yang selesai. Moderasi ada di **Admin → Ulasan**.
-- Buat kode dan lihat rekap kuota di **Admin → Voucher**. Pelanggan menerapkan kode saat checkout keranjang atau langsung. Pembatalan pesanan yang belum dibayar mengembalikan kuota.
+- Buat kode dan lihat rekap kuota di **Admin → Voucher**. Pelanggan menerapkan kode saat checkout keranjang, checkout langsung, atau pemesanan jasa. Pembatalan pesanan yang belum dibayar mengembalikan kuota.
 - Halaman **Lacak Pesanan** di `/lacak` memakai nomor invoice dan email pemesan. Alamat tersimpan dikelola di **Profil Saya** dan bisa dipilih di checkout.
-- **Admin → Kartu Stok** mencatat perubahan stok dan menyediakan ekspor CSV sesuai filter produk dan tanggal.
-- Pelanggan mengajukan retur dari detail pesanan selesai. Admin meninjau di **Admin → Retur**, lalu memproses pengembalian dana secara manual di Midtrans. Persetujuan retur produk menambah stok dan mencatat mutasinya.
-- Pesan dari `/kontak` masuk **Admin → Pesan Kontak**. Bila email bantuan diatur, salinan pesan dimasukkan ke antrean email. Perubahan admin dapat diperiksa di **Admin → Log Audit**.
+- **Admin → Kartu Stok** mencatat perubahan stok dan menyediakan ekspor CSV sesuai filter produk, tanggal, dan tipe mutasi. Gunakan **Catat stock opname** untuk memasukkan jumlah fisik dan menyimpan selisihnya.
+- Pelanggan mengajukan retur dari detail pesanan selesai dengan memilih item dan jumlah yang akan dikembalikan. Admin meninjau di **Admin → Retur**, lalu memproses pengembalian dana secara manual di Midtrans. Persetujuan retur produk mengembalikan stok sesuai jumlah yang disetujui. Perubahan status masuk ke timeline pesanan dan memicu email kepada pelanggan.
+- Pesan dari `/kontak` masuk **Admin → Pesan Kontak**. Admin bisa memfilter status baca dan memasukkan satu balasan per pesan ke antrean email. Bila email bantuan diatur, salinan pesan masuk ke antrean email.
+- **Admin → Log Audit** mencatat perubahan dan sesi masuk/keluar admin. Filter tanggal memakai WIB. Unduhan CSV mengikuti filter aktif dan menyamarkan nilai sensitif.
+
+Untuk rilis voucher, uji voucher nominal dan persen dengan ongkir di Midtrans
+Sandbox sampai status `settlement`. Periksa kesesuaian jumlah pada Snap dan
+ulang untuk pesanan sebesar Rp 0, yang diselesaikan langsung oleh aplikasi.
 
 ### Notifikasi WhatsApp
 
@@ -172,13 +177,16 @@ WHATSAPP_API_VERSION=v23.0
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_TOKEN=
 WHATSAPP_TEMPLATE=
+WHATSAPP_TEMPLATE_PARAMS=invoice,status
 WHATSAPP_LANGUAGE=id
 ```
 
-Gunakan template utility yang telah disetujui dengan dua parameter teks pada
-body, berurutan nomor invoice dan status pesanan. Jalankan worker antrean setelah
-konfigurasi diperbarui. Pesan hanya dikirim ke nomor yang tersimpan pada profil
-pelanggan ketika pelanggan masih memberikan persetujuan.
+Gunakan template utility yang telah disetujui. Susun `WHATSAPP_TEMPLATE_PARAMS`
+sesuai urutan parameter teks pada body template. Nilai yang tersedia adalah
+`invoice`, `status`, dan `kode`. Kosongkan daftar untuk template tanpa
+parameter body. Jalankan ulang worker antrean setelah konfigurasi diperbarui.
+Gangguan koneksi, HTTP 429, dan HTTP 5xx masuk ke mekanisme percobaan ulang.
+Worker memeriksa persetujuan pelanggan pada setiap percobaan.
 
 ## Testing
 

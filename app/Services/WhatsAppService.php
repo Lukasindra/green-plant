@@ -5,9 +5,10 @@ namespace App\Services;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Support\CatatanPesanan;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Throwable;
+use RuntimeException;
 
 class WhatsAppService
 {
@@ -39,29 +40,40 @@ class WhatsAppService
             return;
         }
 
+        $nilai = [
+            'invoice' => $pesanan->invoice_number ?: $pesanan->kode,
+            'status' => CatatanPesanan::label($jenis),
+            'kode' => $pesanan->kode,
+        ];
+        $namaParameter = (array) config('services.whatsapp.parameters', ['invoice', 'status']);
+        if (array_diff($namaParameter, array_keys($nilai)) !== []) {
+            Log::warning('Parameter template WhatsApp tidak dikenal.', $konteks);
+
+            return;
+        }
+        $parameter = array_map(fn (string $nama): array => ['type' => 'text', 'text' => (string) $nilai[$nama]], $namaParameter);
+        $dataTemplate = ['name' => $template, 'language' => ['code' => config('services.whatsapp.language', 'id')]];
+        if ($parameter !== []) {
+            $dataTemplate['components'] = [['type' => 'body', 'parameters' => $parameter]];
+        }
+
         try {
             $respons = Http::withToken($token)->acceptJson()->connectTimeout(5)->timeout(12)
                 ->post("https://graph.facebook.com/{$versi}/{$pengirim}/messages", [
                     'messaging_product' => 'whatsapp',
                     'to' => $nomor,
                     'type' => 'template',
-                    'template' => [
-                        'name' => $template,
-                        'language' => ['code' => config('services.whatsapp.language')],
-                        'components' => [[
-                            'type' => 'body',
-                            'parameters' => [
-                                ['type' => 'text', 'text' => $pesanan->invoice_number ?: $pesanan->kode],
-                                ['type' => 'text', 'text' => CatatanPesanan::label($jenis)],
-                            ],
-                        ]],
-                    ],
+                    'template' => $dataTemplate,
                 ]);
-            if (! $respons->successful()) {
-                Log::warning('Provider menolak notifikasi WhatsApp pesanan.', [...$konteks, 'http_status' => $respons->status()]);
-            }
-        } catch (Throwable) {
-            Log::warning('Provider WhatsApp tidak dapat dihubungi.', $konteks);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Koneksi ke provider WhatsApp gagal sementara.', previous: $e);
+        }
+
+        if ($respons->serverError() || $respons->status() === 429) {
+            throw new RuntimeException('Provider WhatsApp gagal sementara (HTTP '.$respons->status().').');
+        }
+        if (! $respons->successful()) {
+            Log::warning('Provider menolak notifikasi WhatsApp pesanan.', [...$konteks, 'http_status' => $respons->status()]);
         }
     }
 }

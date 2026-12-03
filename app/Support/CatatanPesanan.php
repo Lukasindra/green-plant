@@ -53,6 +53,11 @@ class CatatanPesanan
             'pembayaran_perlu_ditinjau' => 'Pembayaran perlu ditinjau',
             'refund' => 'Dana dikembalikan',
             'partial_refund' => 'Sebagian dana dikembalikan',
+            'retur_diminta' => 'Retur diajukan',
+            'retur_disetujui' => 'Retur disetujui',
+            'retur_ditolak' => 'Retur ditolak',
+            'retur_diproses' => 'Refund sedang diproses',
+            'retur_selesai' => 'Refund selesai',
             default => ucfirst(str_replace('_', ' ', $status)),
         };
     }

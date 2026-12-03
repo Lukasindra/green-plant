@@ -34,7 +34,7 @@ class PesananController extends Controller
             $pesanan->load('riwayat');
         }
 
-        return view('pesanan.show', ['pesanan' => $pesanan, 'ulasan' => Ulasan::untukPesanan($pesanan), 'retur' => Retur::terakhir($pesanan)]);
+        return view('pesanan.show', ['pesanan' => $pesanan, 'ulasan' => Ulasan::untukPesanan($pesanan), 'riwayatRetur' => Retur::riwayat($pesanan)]);
     }
 
     public function invoice(PesananProduk $pesanan)

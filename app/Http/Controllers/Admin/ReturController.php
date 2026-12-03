@@ -7,9 +7,12 @@ use App\Models\MutasiStok;
 use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Models\Retur;
+use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanRetur;
 use App\Support\SkemaCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -46,18 +49,30 @@ class ReturController extends Controller
             }
 
             if ($data['status_retur'] === 'disetujui') {
-                if ($data['nominal'] > $pesanan->total_bayar) {
-                    throw ValidationException::withMessages(['nominal' => 'Nominal retur tidak boleh melebihi total pembayaran.']);
+                abort_unless(SkemaCache::adaTabel('retur_detail'), 503);
+                if ($data['nominal'] > Retur::sisaNominal($pesanan, $retur->id)) {
+                    throw ValidationException::withMessages(['nominal' => 'Nominal retur tidak boleh melebihi sisa total pembayaran.']);
                 }
+                $detail = $retur->detail()->get()->groupBy($retur->tipe_pesanan.'_id');
+                $tersedia = Retur::itemTersedia($pesanan, $retur->id);
+                if ($detail->isEmpty() || $detail->contains(fn ($baris, $id) => $baris->sum('qty') > ($tersedia->get($id)['qty'] ?? 0))) {
+                    throw ValidationException::withMessages(['status_retur' => 'Jumlah retur melebihi sisa unit yang tersedia.']);
+                }
+
                 if ($pesanan instanceof PesananProduk) {
-                    $this->kembalikanStok($retur, $pesanan);
+                    $this->kembalikanStok($retur, $detail);
                 }
                 $retur->nominal = $data['nominal'];
+            } elseif ($data['status_retur'] === 'ditolak') {
+                $retur->nominal = null;
             }
 
             $retur->status = $data['status_retur'];
             $retur->catatan_admin = $data['catatan_admin'] ?? $retur->catatan_admin;
             $retur->save();
+
+            CatatanPesanan::catat($pesanan, 'retur_'.$retur->status);
+            DB::afterCommit(fn () => PemberitahuanRetur::kirim($retur, $pesanan));
         });
 
         return back()->with('status', 'Status retur diperbarui.');
@@ -74,15 +89,11 @@ class ReturController extends Controller
         );
     }
 
-    private function kembalikanStok(Retur $retur, PesananProduk $pesanan): void
+    private function kembalikanStok(Retur $retur, Collection $detail): void
     {
         abort_unless(SkemaCache::adaTabel('mutasi_stok'), 503);
-        $detail = $pesanan->detail()->orderBy('produk_id')->get()->groupBy('produk_id');
-        if ($detail->isEmpty()) {
-            throw ValidationException::withMessages(['status_retur' => 'Detail produk pesanan tidak tersedia.']);
-        }
 
-        foreach ($detail as $id => $baris) {
+        foreach ($detail->sortKeys() as $id => $baris) {
             $produk = Produk::lockForUpdate()->find($id);
             if (! $produk) {
                 throw ValidationException::withMessages(['status_retur' => 'Produk dalam pesanan sudah tidak tersedia.']);

@@ -41,6 +41,7 @@ return [
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'token' => env('WHATSAPP_TOKEN'),
         'template' => env('WHATSAPP_TEMPLATE'),
+        'parameters' => array_values(array_filter(array_map('trim', explode(',', (string) env('WHATSAPP_TEMPLATE_PARAMS', 'invoice,status'))))),
         'language' => env('WHATSAPP_LANGUAGE', 'id'),
     ],
 

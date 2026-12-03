@@ -202,6 +202,6 @@
             </ol>
         </section>
     @endif
-    <x-retur-pesanan :pesanan="$pesanan" :tipe="$tipe" :retur="$retur" :admin="true" />
+    <x-retur-pesanan :pesanan="$pesanan" :tipe="$tipe" :riwayat="$riwayatRetur" :admin="true" />
 @endsection
 

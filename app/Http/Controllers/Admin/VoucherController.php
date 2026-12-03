@@ -17,7 +17,7 @@ class VoucherController extends Controller
 {
     public function index(Request $request): View
     {
-        abort_unless(SkemaCache::adaTabel('voucher'), 503);
+        abort_unless(SkemaCache::adaTabel('voucher') && SkemaCache::adaTabel('voucher_pemakaian'), 503);
         $diedit = $request->integer('edit') > 0 ? Voucher::findOrFail($request->integer('edit')) : new Voucher;
         $voucher = Voucher::query()->withCount('pemakaian')->latest('id')->paginate(20);
 
@@ -42,6 +42,8 @@ class VoucherController extends Controller
 
     public function destroy(Voucher $voucher): RedirectResponse
     {
+        abort_unless(SkemaCache::adaTabel('voucher_pemakaian'), 503);
+
         $dihapus = DB::transaction(function () use ($voucher): bool {
             $voucher = Voucher::lockForUpdate()->findOrFail($voucher->id);
             if ($voucher->pemakaian()->exists()) {

@@ -9,11 +9,21 @@ use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Models\Ulasan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class UlasanTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_action_moderasi_memberi_503_jika_tabel_belum_ada(): void
+    {
+        $this->seed();
+        Schema::dropIfExists('ulasan');
+        $this->actingAs(Akun::where('role', 'admin')->sole());
+        $this->put(route('admin.ulasan.update', 1), ['status' => 'published'])->assertStatus(503);
+        $this->delete(route('admin.ulasan.destroy', 1))->assertStatus(503);
+    }
 
     public function test_ulasan_produk_hanya_dari_pembeli_dan_tampil_setelah_moderasi(): void
     {

@@ -51,6 +51,9 @@
                     <x-textarea nama="alamat_lokasi" label="Alamat lokasi pengerjaan" :baris="2" required>{{ old('alamat_lokasi', $alamat) }}</x-textarea>
 
                     <x-textarea nama="catatan" label="Catatan (opsional)" :baris="2">{{ old('catatan') }}</x-textarea>
+                    @if (\App\Support\SkemaCache::adaKolom('pesanan_jasa', 'diskon_voucher') && \App\Support\SkemaCache::adaTabel('voucher') && \App\Support\SkemaCache::adaTabel('voucher_pemakaian'))
+                        <x-input nama="voucher" label="Kode voucher (opsional)" maxlength="40" :value="old('voucher')" />
+                    @endif
 
                     <div class="border-t border-gray-200 pt-4">
                         <p class="mb-3 text-sm font-semibold text-gray-900">Pilih Metode Pembayaran</p>
@@ -58,7 +61,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm">
-                        <span id="label-estimasi" class="text-gray-700">Estimasi total</span>
+                        <span id="label-estimasi" class="text-gray-700">Subtotal sebelum voucher</span>
                         <output id="estimasi-jasa" for="qty" aria-labelledby="label-estimasi" class="font-semibold text-brand-800">Rp {{ number_format($jasa->harga * max(1, min(10, (int) old('qty', 1))), 0, ',', '.') }}</output>
                     </div>
                     <x-button type="submit" class="w-full py-3">Bayar Sekarang</x-button>

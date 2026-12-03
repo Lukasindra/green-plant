@@ -3,18 +3,84 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
+use App\Models\Jasa;
 use App\Models\Pengaturan;
+use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Models\Voucher;
+use App\Services\JadwalJasa;
 use App\Services\MidtransService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class VoucherTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_item_midtrans_voucher_menjumlahkan_produk_ongkir_dan_diskon(): void
+    {
+        $item = MidtransService::itemDetails([
+            ['id' => 'produk-1', 'nama' => str_repeat('a', 75), 'harga' => 45000, 'qty' => 2],
+        ], ongkir: 15000, diskon: 10000);
+        $this->assertSame(95000, array_sum(array_map(fn ($baris) => $baris['price'] * $baris['quantity'], $item)));
+        $this->assertSame(-10000, collect($item)->firstWhere('id', 'voucher')['price']);
+        $this->assertLessThanOrEqual(50, mb_strlen($item[0]['name']));
+    }
+
+    public function test_admin_voucher_mendapat_503_saat_tabel_belum_tersedia(): void
+    {
+        $this->seed();
+        Schema::dropIfExists('voucher_pemakaian');
+        $this->actingAs(Akun::where('role', 'admin')->sole())->get(route('admin.voucher.index'))->assertStatus(503);
+        Schema::dropIfExists('voucher');
+        $this->put(route('admin.voucher.update', 1), [])->assertStatus(503);
+        $this->delete(route('admin.voucher.destroy', 1))->assertStatus(503);
+    }
+
+    public function test_voucher_jasa_mengurangi_tagihan_dan_kuota_kembali_saat_batal(): void
+    {
+        $this->seed();
+        $akun = Akun::where('role', 'customer')->sole();
+        $jasa = Jasa::query()->firstOrFail();
+        $voucher = Voucher::create(['kode' => 'JASAHEMAT', 'tipe' => 'nominal', 'nilai' => 10000, 'kuota' => 1]);
+        $this->partialMock(MidtransService::class, function ($mock) use ($jasa): void {
+            $mock->shouldReceive('snapToken')->once()->withArgs(fn ($id, $total, $item): bool => $total === $jasa->harga - 10000
+                && collect($item)->sum(fn ($baris) => $baris['price'] * $baris['quantity']) === $total)
+                ->andReturn('snapshot-token-uji');
+            $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'expire']);
+        });
+        $this->actingAs($akun)->post(route('jasa.pesan', $jasa), [
+            'qty' => 1, 'jadwal' => now(JadwalJasa::ZONA)->addDay()->setTime(10, 0)->format('Y-m-d\TH:i'),
+            'alamat_lokasi' => 'Jl. Hijau', 'voucher' => 'JASAHEMAT',
+        ])->assertSessionHas('status');
+        $pesanan = PesananJasa::query()->sole();
+        $this->assertSame(10000, $pesanan->diskon_voucher);
+        $this->assertSame($jasa->harga - 10000, $pesanan->total_bayar);
+        $this->assertDatabaseHas('voucher_pemakaian', ['voucher_id' => $voucher->id, 'tipe_pesanan' => 'jasa', 'pesanan_id' => $pesanan->id]);
+        $this->post(route('pesanan-jasa.batalkan', $pesanan))->assertSessionHas('status');
+        $this->assertSame(0, (int) $voucher->fresh()->terpakai);
+        $this->assertNotNull($voucher->pemakaian()->sole()->dibatalkan_pada);
+    }
+
+    public function test_voucher_jasa_nol_rupiah_tidak_memanggil_midtrans(): void
+    {
+        $this->seed();
+        $jasa = Jasa::query()->firstOrFail();
+        Voucher::create(['kode' => 'GRATISJASA', 'tipe' => 'persen', 'nilai' => 100]);
+        $this->partialMock(MidtransService::class, fn ($mock) => $mock->shouldNotReceive('snapToken'));
+        Http::fake();
+        $this->actingAs(Akun::where('role', 'customer')->sole())->post(route('jasa.pesan', $jasa), [
+            'qty' => 1, 'jadwal' => now(JadwalJasa::ZONA)->addDay()->setTime(10, 0)->format('Y-m-d\TH:i'),
+            'alamat_lokasi' => 'Jl. Hijau', 'voucher' => 'GRATISJASA', 'payment_provider' => 'bca',
+        ])->assertSessionHas('status');
+        $pesanan = PesananJasa::query()->sole();
+        $this->assertSame(0, $pesanan->total_bayar);
+        $this->assertTrue($pesanan->sudahLunas());
+        Http::assertNothingSent();
+    }
 
     public function test_dua_ringkasan_untuk_kuota_terakhir_hanya_mengizinkan_satu_pesanan(): void
     {

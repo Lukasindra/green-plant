@@ -218,7 +218,7 @@ class PaymentController extends Controller
             $item = MidtransService::itemDetails(
                 $baris,
                 $pesanan instanceof PesananProduk ? (int) $pesanan->ongkir : 0,
-                $pesanan instanceof PesananProduk ? (int) $pesanan->diskon_voucher : 0,
+                (int) $pesanan->diskon_voucher,
             );
 
             $this->pembayaran->buatInstruksi($pesanan, $orderId, $provider, $item, [

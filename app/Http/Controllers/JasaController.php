@@ -10,9 +10,11 @@ use App\Services\JadwalJasa;
 use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
+use App\Services\VoucherService;
 use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianKatalog;
+use App\Support\SkemaCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +90,7 @@ class JasaController extends Controller
             'jadwal' => ['required', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s'],
             'alamat_lokasi' => ['required', 'string', 'max:500'],
             'catatan' => ['nullable', 'string', 'max:500'],
+            'voucher' => ['nullable', 'string', 'max:40'],
             'payment_provider' => ['nullable', 'string', 'in:'.implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'qty.required' => 'Jumlah pengerjaan wajib diisi.',
@@ -102,13 +105,19 @@ class JasaController extends Controller
         $total = $jasa->harga * $data['qty'];
 
         // Satu record pesanan (status unpaid) + Snap token; admin menjadwalkan setelah lunas.
-        $pesanan = DB::transaction(function () use ($jasa, $customer, $data, $total) {
+        $pesanan = DB::transaction(function () use ($jasa, $customer, $data, $total): PesananJasa {
             $punyaStatusPesanan = Schema::hasColumn('pesanan_jasa', 'status_pesanan');
             $jadwal = app(JadwalJasa::class)->pastikanTersedia($data['jadwal'], [(int) $jasa->id]);
             $batasJadwal = Carbon::parse($jadwal, 'UTC');
             if ($batasJadwal->lessThan(JadwalJasa::waktuMinimum())) {
                 throw ValidationException::withMessages(['jadwal' => 'Pilih jadwal sedikitnya enam menit dari sekarang agar ada waktu untuk membayar.']);
             }
+            $kodeVoucher = $data['voucher'] ?? null;
+            if (filled($kodeVoucher) && ! SkemaCache::adaKolom('pesanan_jasa', 'diskon_voucher')) {
+                throw ValidationException::withMessages(['voucher' => 'Voucher jasa belum tersedia.']);
+            }
+            $voucherService = app(VoucherService::class);
+            ['voucher' => $voucher, 'diskon' => $diskon] = $voucherService->tawaran($customer, $kodeVoucher, $total, kunci: true);
 
             $pesanan = new PesananJasa([
                 'kode' => 'JSA-'.now()->format('ymd').'-'.strtoupper(Str::random(4)),
@@ -118,7 +127,10 @@ class JasaController extends Controller
                 'catatan' => $data['catatan'] ?? null,
             ]);
             $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
-            $pesanan->total_bayar = $total;
+            $pesanan->total_bayar = $total - $diskon;
+            if ($voucher !== null) {
+                $pesanan->diskon_voucher = $diskon;
+            }
             $pesanan->jadwal_pengerjaan = $jadwal;
             $pesanan->status_pembayaran = PesananJasa::STATUS_UNPAID;
             $pesanan->aturBatasPembayaran($batasJadwal);
@@ -135,9 +147,21 @@ class JasaController extends Controller
                 'harga' => $jasa->harga,   // harga saat transaksi
                 'subtotal' => $total,
             ]);
+            if ($voucher !== null) {
+                $voucherService->pakai($voucher, $pesanan, $customer, $diskon);
+            }
+            if ($pesanan->total_bayar === 0) {
+                CatatanPesanan::catat($pesanan, 'dibuat', 'Pemesanan jasa dibuat dengan total Rp 0.');
+                DB::afterCommit(fn () => PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'jasa'));
+                app(PembayaranService::class)->tandaiLunas($pesanan, 'jasa', 'Pesanan selesai dibayar dengan total Rp 0.');
+            }
 
             return $pesanan;
         });
+
+        if ($pesanan->total_bayar === 0) {
+            return redirect()->route('pesanan-jasa.show', $pesanan)->with('status', 'Pemesanan jasa berhasil dibuat dengan total Rp 0.');
+        }
 
         CatatanPesanan::catat($pesanan, 'dibuat', 'Pemesanan jasa dibuat, menunggu pembayaran.');
         PemberitahuanPesanan::kirim($pesanan, 'dibuat', 'jasa');
@@ -148,7 +172,7 @@ class JasaController extends Controller
             'nama' => $jasa->nama,
             'harga' => $jasa->harga,
             'qty' => $data['qty'],
-        ]]);
+        ]], diskon: (int) $pesanan->diskon_voucher);
         $infoPelanggan = [
             'nama' => Auth::user()->nama,
             'email' => Auth::user()->email,

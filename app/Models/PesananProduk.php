@@ -30,6 +30,7 @@ class PesananProduk extends Model
     {
         return [
             'total_bayar' => 'integer',
+            'diskon_voucher' => 'integer',
             'ongkir' => 'integer',
             'tanggal_pesan' => 'date',
             'tanggal_bayar' => 'date',

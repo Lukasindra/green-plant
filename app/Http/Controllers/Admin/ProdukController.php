@@ -75,7 +75,7 @@ class ProdukController extends Controller
 
         DB::transaction(function () use ($data): void {
             $produk = Produk::create($data);
-            MutasiStok::catat($produk, 0, 'masuk', catatan: 'Stok awal produk baru.');
+            MutasiStok::catat($produk, 0, 'masuk', referensiTipe: 'saldo_awal', catatan: 'Stok awal produk baru.');
         });
 
         return redirect()

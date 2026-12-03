@@ -68,5 +68,5 @@
     </section>
 </div>
 <x-form-ulasan-pesanan :pesanan="$pesanan" tipe="produk" :ulasan="$ulasan" />
-<x-retur-pesanan :pesanan="$pesanan" tipe="produk" :retur="$retur" />
+<x-retur-pesanan :pesanan="$pesanan" tipe="produk" :riwayat="$riwayatRetur" />
 @endsection

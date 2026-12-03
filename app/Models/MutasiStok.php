@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\SkemaCache;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class MutasiStok extends Model
 {
@@ -25,8 +26,13 @@ class MutasiStok extends Model
 
         $item = ['produk_id' => $produk->id, 'nama_produk' => $produk->nama];
         if ($stokSebelum > 0 && ! self::where('produk_id', $produk->id)->exists()) {
-            self::create([...$item, 'tipe' => 'masuk', 'qty' => $stokSebelum, 'stok_sebelum' => 0,
-                'stok_sesudah' => $stokSebelum, 'catatan' => 'Saldo awal kartu stok.']);
+            DB::transaction(function () use ($produk, $stokSebelum, $item): void {
+                Produk::lockForUpdate()->findOrFail($produk->id, ['id']);
+                if (! self::where('produk_id', $produk->id)->exists()) {
+                    self::create([...$item, 'tipe' => 'masuk', 'qty' => $stokSebelum, 'stok_sebelum' => 0,
+                        'stok_sesudah' => $stokSebelum, 'referensi_tipe' => 'saldo_awal', 'catatan' => 'Saldo awal kartu stok.']);
+                }
+            });
         }
         self::create([
             ...$item,

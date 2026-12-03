@@ -96,14 +96,18 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     Route::get('/kartu-stok', [MutasiStokController::class, 'index'])->name('stok.index');
     Route::get('/kartu-stok/csv', [MutasiStokController::class, 'csv'])->name('stok.csv');
+    Route::post('/kartu-stok/opname', [MutasiStokController::class, 'opname'])->name('stok.opname');
 
     Route::get('/retur', [AdminReturController::class, 'index'])->name('retur.index');
     Route::put('/retur/{retur}', [AdminReturController::class, 'update'])->name('retur.update');
     Route::get('/retur/{retur}/lampiran', [AdminReturController::class, 'lampiran'])->name('retur.lampiran');
 
     Route::get('/pesan-kontak', [PesanKontakController::class, 'index'])->name('pesan-kontak.index');
+    Route::patch('/pesan-kontak/{pesan}/baca', [PesanKontakController::class, 'baca'])->name('pesan-kontak.baca');
+    Route::post('/pesan-kontak/{pesan}/balas', [PesanKontakController::class, 'balas'])->name('pesan-kontak.balas');
 
     Route::get('/log-audit', [LogAdminController::class, 'index'])->name('log-audit.index');
+    Route::get('/log-audit/csv', [LogAdminController::class, 'csv'])->name('log-audit.csv');
 
     // Kelola kategori produk dan jasa
     Route::get('/kategori', [AdminKategoriController::class, 'index'])->name('kategori.index');

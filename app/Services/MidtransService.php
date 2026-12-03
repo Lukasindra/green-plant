@@ -5,7 +5,6 @@ namespace App\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Midtrans\Config;
 use Midtrans\Snap;
 use Midtrans\Transaction;
@@ -127,7 +126,7 @@ class MidtransService
                 'id' => (string) $b['id'],
                 'price' => (int) $b['harga'],
                 'quantity' => (int) $b['qty'],
-                'name' => Str::limit(trim((string) $b['nama']), 50, '...'),
+                'name' => mb_substr(trim((string) $b['nama']), 0, 50),
             ];
         }
 

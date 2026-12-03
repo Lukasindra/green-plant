@@ -30,6 +30,7 @@ class PesananJasa extends Model
     {
         return [
             'total_bayar' => 'integer',
+            'diskon_voucher' => 'integer',
             'tanggal_pesan' => 'date',
             'tanggal_bayar' => 'date',
             'jadwal_pengerjaan' => 'datetime',

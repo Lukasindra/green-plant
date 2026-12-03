@@ -553,8 +553,8 @@ class PembayaranService
             $segar->save();
             if ($segar instanceof PesananProduk) {
                 $this->reservasi->lepas($segar);
-                app(VoucherService::class)->kembalikan($segar);
             }
+            app(VoucherService::class)->kembalikan($segar);
             CatatanPesanan::catat($segar, 'dibatalkan', $alasan);
             DB::afterCommit(fn () => PemberitahuanPesanan::kirim($segar, 'dibatalkan', $tipe));
 

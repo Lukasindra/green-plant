@@ -3,7 +3,8 @@
 @section('isi')
     <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section class="rounded-xl border border-gray-200 bg-white p-4">
-            <h2 class="mb-3 font-semibold text-brand-900">Daftar voucher</h2>
+            <h2 class="font-semibold text-brand-900">Daftar voucher</h2>
+            <p class="mb-3 text-sm text-gray-600">Voucher berlaku untuk pemesanan produk dan jasa.</p>
             <ul class="divide-y divide-gray-200">
                 @forelse ($voucher as $item)
                     <li class="flex flex-wrap items-center justify-between gap-3 py-3">

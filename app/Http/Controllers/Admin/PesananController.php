@@ -59,7 +59,7 @@ class PesananController extends Controller
             'pesanan' => $pesanan,
             'tipe' => 'produk',
             'transaksi' => $this->transaksi($pesanan),
-            'retur' => Retur::terakhir($pesanan),
+            'riwayatRetur' => Retur::riwayat($pesanan),
         ]);
     }
 
@@ -75,7 +75,7 @@ class PesananController extends Controller
             'pesanan' => $pesanan,
             'tipe' => 'jasa',
             'transaksi' => $this->transaksi($pesanan),
-            'retur' => Retur::terakhir($pesanan),
+            'riwayatRetur' => Retur::riwayat($pesanan),
             'batasAwal' => now(JadwalJasa::ZONA)->startOfMinute(),
             'jamOperasional' => app(JadwalJasa::class)->jamOperasional(),
         ]);

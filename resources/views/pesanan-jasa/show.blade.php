@@ -65,6 +65,10 @@
         </ul>
 
         <dl class="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">
+            @if ($pesanan->diskon_voucher > 0)
+                <div class="flex justify-between"><dt>Subtotal</dt><dd>Rp {{ number_format($pesanan->detail->sum('subtotal'), 0, ',', '.') }}</dd></div>
+                <div class="flex justify-between"><dt>Potongan voucher</dt><dd>−Rp {{ number_format($pesanan->diskon_voucher, 0, ',', '.') }}</dd></div>
+            @endif
             <div class="flex justify-between"><dt>Total Pembayaran</dt>
                 <dd class="text-base font-semibold text-brand-700">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</dd>
             </div>
@@ -72,5 +76,5 @@
     </section>
 </div>
 <x-form-ulasan-pesanan :pesanan="$pesanan" tipe="jasa" :ulasan="$ulasan" />
-<x-retur-pesanan :pesanan="$pesanan" tipe="jasa" :retur="$retur" />
+<x-retur-pesanan :pesanan="$pesanan" tipe="jasa" :riwayat="$riwayatRetur" />
 @endsection

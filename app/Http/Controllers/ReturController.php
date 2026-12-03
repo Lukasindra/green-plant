@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Retur;
+use App\Support\CatatanPesanan;
 use App\Support\SkemaCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,10 +30,12 @@ class ReturController extends Controller
     {
         $akun = $request->user();
         abort_unless($akun->isCustomer() && $pesanan->customer?->akun_id === $akun->id, 403);
-        abort_unless(SkemaCache::adaTabel('retur'), 503);
+        abort_unless(SkemaCache::adaTabel('retur') && SkemaCache::adaTabel('retur_detail'), 503);
         $data = $request->validate([
             'alasan_retur' => ['required', 'string', 'max:1500'],
             'lampiran_retur' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'item_retur' => ['required', 'array'],
+            'item_retur.*' => ['nullable', 'integer', 'min:0'],
         ]);
         $foto = $request->file('lampiran_retur')?->store('retur', 'local');
         if ($foto === false) {
@@ -46,10 +49,30 @@ class ReturController extends Controller
                     throw ValidationException::withMessages(['alasan_retur' => 'Pesanan ini belum dapat diajukan untuk retur.']);
                 }
 
-                Retur::create([
+                $tersedia = Retur::itemTersedia($pesanan);
+                $rincian = [];
+                foreach ($data['item_retur'] as $id => $qty) {
+                    $qty = (int) $qty;
+                    if ($qty === 0) {
+                        continue;
+                    }
+                    $item = $tersedia->get($id);
+                    if ($item === null || $qty > $item['qty']) {
+                        throw ValidationException::withMessages(['item_retur' => 'Jumlah retur melebihi sisa unit yang tersedia.']);
+                    }
+                    $rincian[] = [$tipe.'_id' => $id, 'qty' => $qty, 'nominal' => $qty * $item['harga']];
+                }
+                if ($rincian === []) {
+                    throw ValidationException::withMessages(['item_retur' => 'Pilih minimal satu unit untuk diretur.']);
+                }
+
+                $retur = Retur::create([
                     'tipe_pesanan' => $tipe, 'pesanan_id' => $pesanan->id, 'akun_id' => $akun->id,
                     'alasan' => $data['alasan_retur'], 'foto' => $foto,
+                    'nominal' => min(array_sum(array_column($rincian, 'nominal')), Retur::sisaNominal($pesanan)),
                 ]);
+                $retur->detail()->createMany($rincian);
+                CatatanPesanan::catat($pesanan, 'retur_diminta');
             });
         } catch (Throwable $e) {
             if ($foto) {

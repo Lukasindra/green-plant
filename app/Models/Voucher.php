@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\SkemaCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -21,5 +22,12 @@ class Voucher extends Model
     public function pemakaian(): HasMany
     {
         return $this->hasMany(VoucherPemakaian::class);
+    }
+
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        abort_unless(SkemaCache::adaTabel('voucher'), 503);
+
+        return parent::resolveRouteBinding($value, $field);
     }
 }

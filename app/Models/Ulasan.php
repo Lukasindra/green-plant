@@ -19,6 +19,13 @@ class Ulasan extends Model
 
     protected $fillable = ['akun_id', 'produk_id', 'jasa_id', 'pesanan_produk_id', 'pesanan_jasa_id', 'rating', 'komentar', 'status'];
 
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        abort_unless(SkemaCache::adaTabel('ulasan'), 503);
+
+        return parent::resolveRouteBinding($value, $field);
+    }
+
     public static function untukItem(Produk|Jasa $item): Builder
     {
         return self::query()

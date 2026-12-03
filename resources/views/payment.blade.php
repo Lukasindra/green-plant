@@ -269,11 +269,13 @@ $batasBayar = \App\Support\Waktu::wib($pesanan->pembayaran_kedaluwarsa_pada);
             @endforeach
         </ul>
         <dl class="mt-3 space-y-1 border-t border-gray-200 pt-3 text-sm">
-            @if ($tipe === 'produk')
+            @if ($tipe === 'produk' || (int) $pesanan->diskon_voucher > 0)
             <div class="flex justify-between gap-3">
                 <dt>Subtotal</dt>
                 <dd>Rp {{ number_format($pesanan->detail->sum('subtotal'), 0, ',', '.') }}</dd>
             </div>
+            @endif
+            @if ($tipe === 'produk')
             <div class="flex justify-between gap-3">
                 <dt>Ongkir</dt>
                 <dd>Rp {{ number_format($pesanan->ongkir, 0, ',', '.') }}</dd>
