@@ -215,7 +215,11 @@ class PaymentController extends Controller
                 'harga' => (int) $detail->harga,
                 'qty' => (int) $detail->qty,
             ]);
-            $item = MidtransService::itemDetails($baris, $pesanan instanceof PesananProduk ? (int) $pesanan->ongkir : 0);
+            $item = MidtransService::itemDetails(
+                $baris,
+                $pesanan instanceof PesananProduk ? (int) $pesanan->ongkir : 0,
+                $pesanan instanceof PesananProduk ? (int) $pesanan->diskon_voucher : 0,
+            );
 
             $this->pembayaran->buatInstruksi($pesanan, $orderId, $provider, $item, [
                 'nama' => $akun->nama,

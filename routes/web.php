@@ -3,12 +3,19 @@
 use App\Http\Controllers\Admin\JasaController as AdminJasaController;
 use App\Http\Controllers\Admin\KategoriController as AdminKategoriController;
 use App\Http\Controllers\Admin\LaporanController as AdminLaporanController;
+use App\Http\Controllers\Admin\LogAdminController;
+use App\Http\Controllers\Admin\MutasiStokController;
 use App\Http\Controllers\Admin\PembayaranController as AdminPembayaranController;
 use App\Http\Controllers\Admin\PengaturanController as AdminPengaturanController;
 use App\Http\Controllers\Admin\PenggunaController as AdminPenggunaController;
 use App\Http\Controllers\Admin\PengirimanController as AdminPengirimanController;
 use App\Http\Controllers\Admin\PesananController as AdminPesananController;
+use App\Http\Controllers\Admin\PesanKontakController;
 use App\Http\Controllers\Admin\ProdukController as AdminProdukController;
+use App\Http\Controllers\Admin\ReturController as AdminReturController;
+use App\Http\Controllers\Admin\UlasanController as AdminUlasanController;
+use App\Http\Controllers\Admin\VoucherController as AdminVoucherController;
+use App\Http\Controllers\AlamatCustomerController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\CheckoutController;
@@ -16,7 +23,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FavoritController;
 use App\Http\Controllers\JasaController;
 use App\Http\Controllers\KeranjangController;
+use App\Http\Controllers\KontakController;
 use App\Http\Controllers\Kurir\PengirimanController as KurirPengirimanController;
+use App\Http\Controllers\LacakPesananController;
 use App\Http\Controllers\LupaPasswordController;
 use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\PaymentController;
@@ -24,7 +33,9 @@ use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananJasaController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\ReturController;
 use App\Http\Controllers\SitemapController;
+use App\Http\Controllers\UlasanController;
 use App\Support\SeoPublik;
 use Illuminate\Support\Facades\Route;
 
@@ -36,9 +47,14 @@ Route::get('/jasa', [JasaController::class, 'index'])->name('jasa.index');
 Route::get('/jasa/{jasa}', [JasaController::class, 'show'])->name('jasa.show');
 Route::view('/tentang', 'tentang.index')->name('tentang');
 Route::view('/kontak', 'informasi.kontak')->name('kontak');
+Route::post('/kontak', [KontakController::class, 'store'])->middleware('throttle:5,1,kontak')->name('kontak.store');
 Route::view('/privasi', 'informasi.privasi')->name('privasi');
 Route::view('/syarat', 'informasi.syarat')->name('syarat');
 Route::view('/faq', 'informasi.faq')->name('faq');
+Route::middleware('throttle:10,1,lacak')->group(function () {
+    Route::get('/lacak', [LacakPesananController::class, 'index'])->name('lacak');
+    Route::post('/lacak', [LacakPesananController::class, 'cari'])->name('lacak.cari');
+});
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow:\nSitemap: ".SeoPublik::url('sitemap')."\n", 200, [
     'Content-Type' => 'text/plain; charset=UTF-8',
@@ -71,6 +87,23 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/jasa/{jasa}/edit', [AdminJasaController::class, 'edit'])->name('jasa.edit');
     Route::put('/jasa/{jasa}', [AdminJasaController::class, 'update'])->name('jasa.update');
     Route::delete('/jasa/{jasa}', [AdminJasaController::class, 'destroy'])->name('jasa.destroy');
+
+    Route::get('/ulasan', [AdminUlasanController::class, 'index'])->name('ulasan.index');
+    Route::put('/ulasan/{ulasan}', [AdminUlasanController::class, 'update'])->name('ulasan.update');
+    Route::delete('/ulasan/{ulasan}', [AdminUlasanController::class, 'destroy'])->name('ulasan.destroy');
+
+    Route::resource('voucher', AdminVoucherController::class)->only(['index', 'store', 'update', 'destroy']);
+
+    Route::get('/kartu-stok', [MutasiStokController::class, 'index'])->name('stok.index');
+    Route::get('/kartu-stok/csv', [MutasiStokController::class, 'csv'])->name('stok.csv');
+
+    Route::get('/retur', [AdminReturController::class, 'index'])->name('retur.index');
+    Route::put('/retur/{retur}', [AdminReturController::class, 'update'])->name('retur.update');
+    Route::get('/retur/{retur}/lampiran', [AdminReturController::class, 'lampiran'])->name('retur.lampiran');
+
+    Route::get('/pesan-kontak', [PesanKontakController::class, 'index'])->name('pesan-kontak.index');
+
+    Route::get('/log-audit', [LogAdminController::class, 'index'])->name('log-audit.index');
 
     // Kelola kategori produk dan jasa
     Route::get('/kategori', [AdminKategoriController::class, 'index'])->name('kategori.index');
@@ -149,6 +182,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
     Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
     Route::put('/profil/password', [ProfilController::class, 'password'])->name('profil.password');
+    Route::post('/profil/alamat', [AlamatCustomerController::class, 'store'])->name('profil.alamat.store');
+    Route::put('/profil/alamat/{alamat}', [AlamatCustomerController::class, 'update'])->whereNumber('alamat')->name('profil.alamat.update');
+    Route::delete('/profil/alamat/{alamat}', [AlamatCustomerController::class, 'destroy'])->whereNumber('alamat')->name('profil.alamat.destroy');
 
     Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('role:customer,redirect')->name('checkout.index');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
@@ -179,6 +215,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/pesanan/{pesanan}/invoice', [PesananController::class, 'invoice'])->name('pesanan.invoice');
     Route::post('/pesanan/{pesanan}/batalkan', [PesananController::class, 'batalkan'])
         ->name('pesanan.batalkan')->middleware('throttle:10,1');
+
+    Route::post('/pesanan/{pesanan}/retur', [ReturController::class, 'produk'])->middleware('throttle:5,1')->name('pesanan.retur');
+    Route::post('/pesanan-jasa/{pesanan}/retur', [ReturController::class, 'jasa'])->middleware('throttle:5,1')->name('pesanan-jasa.retur');
+    Route::post('/pesanan/{pesanan}/ulasan', [UlasanController::class, 'produk'])->middleware('throttle:10,1')->name('pesanan.ulasan');
+    Route::post('/pesanan-jasa/{pesanan}/ulasan', [UlasanController::class, 'jasa'])->middleware('throttle:10,1')->name('pesanan-jasa.ulasan');
 
     Route::get('/pesanan-jasa', [PesananJasaController::class, 'index'])->middleware('role:customer,redirect')->name('pesanan-jasa.index');
     Route::get('/pesanan-jasa/{pesanan}', [PesananJasaController::class, 'show'])->name('pesanan-jasa.show');

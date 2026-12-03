@@ -68,4 +68,5 @@
         @endguest
     </section>
 </div>
+<x-ulasan-publik :ulasan="$ulasanPublik" :ringkasan="$ringkasanUlasan" />
 @endsection

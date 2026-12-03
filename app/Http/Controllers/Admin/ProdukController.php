@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DetailPesananProduk;
 use App\Models\Kategori;
+use App\Models\MutasiStok;
 use App\Models\Produk;
 use App\Support\FotoKatalog;
 use App\Support\PencarianKatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -71,7 +73,10 @@ class ProdukController extends Controller
         $data = $this->validatedProductData($request);
         $data['foto'] = $this->storePhoto($request);
 
-        Produk::create($data);
+        DB::transaction(function () use ($data): void {
+            $produk = Produk::create($data);
+            MutasiStok::catat($produk, 0, 'masuk', catatan: 'Stok awal produk baru.');
+        });
 
         return redirect()
             ->route('admin.produk.index')
@@ -87,7 +92,12 @@ class ProdukController extends Controller
         $data['foto'] = $newPhoto
             ?? ($request->boolean('hapus_foto') ? null : $oldPhoto);
 
-        $produk->update($data);
+        DB::transaction(function () use ($produk, $data): void {
+            $segar = Produk::lockForUpdate()->findOrFail($produk->id);
+            $stokSebelum = $segar->stok;
+            $segar->update($data);
+            MutasiStok::catat($segar, $stokSebelum, 'penyesuaian', catatan: 'Stok diperbarui admin.');
+        });
 
         if ($newPhoto !== null || $request->boolean('hapus_foto')) {
             $this->deletePhoto($oldPhoto);
@@ -100,15 +110,26 @@ class ProdukController extends Controller
 
     public function destroy(Request $request, Produk $produk): RedirectResponse
     {
-        if (DetailPesananProduk::query()->where('produk_id', $produk->id)->exists()) {
+        $dihapus = DB::transaction(function () use ($produk): ?Produk {
+            $segar = Produk::lockForUpdate()->findOrFail($produk->id);
+            if (DetailPesananProduk::where('produk_id', $segar->id)->exists()) {
+                return null;
+            }
+
+            $stokSebelum = $segar->stok;
+            $segar->stok = 0;
+            MutasiStok::catat($segar, $stokSebelum, 'penyesuaian', catatan: 'Saldo ditutup karena produk dihapus.');
+            $segar->delete();
+
+            return $segar;
+        });
+        if (! $dihapus) {
             return redirect()
                 ->route('admin.produk.index')
                 ->with('error', 'Produk tidak dapat dihapus karena sudah tercatat dalam pesanan.');
         }
 
-        $foto = $produk->foto;
-        $produk->delete();
-        $this->deletePhoto($foto);
+        $this->deletePhoto($dihapus->foto);
 
         return redirect()
             ->route('admin.produk.index')

@@ -71,4 +71,6 @@
         </dl>
     </section>
 </div>
+<x-form-ulasan-pesanan :pesanan="$pesanan" tipe="jasa" :ulasan="$ulasan" />
+<x-retur-pesanan :pesanan="$pesanan" tipe="jasa" :retur="$retur" />
 @endsection

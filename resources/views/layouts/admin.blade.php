@@ -28,12 +28,18 @@
             ['Produk', 'admin.produk.index', 'produk', 'admin.produk.*', 'Katalog'],
             ['Jasa', 'admin.jasa.index', 'jasa', 'admin.jasa.*'],
             ['Kategori', 'admin.kategori.index', 'kategori', 'admin.kategori.*'],
+            ['Ulasan', 'admin.ulasan.index', 'produk', 'admin.ulasan.*'],
+            ['Voucher', 'admin.voucher.index', 'produk', 'admin.voucher.*'],
+            ['Kartu Stok', 'admin.stok.index', 'produk', 'admin.stok.*'],
             ['Pesanan', 'admin.pesanan.index', 'pesanan', 'admin.pesanan.*', 'Operasional'],
             ['Pembayaran', 'admin.pembayaran.index', 'pembayaran', 'admin.pembayaran.*'],
+            ['Retur', 'admin.retur.index', 'pesanan', 'admin.retur.*'],
             ['Pengiriman', 'admin.pengiriman.index', 'pengiriman', 'admin.pengiriman.*'],
             ['Laporan', 'admin.laporan.index', 'laporan', 'admin.laporan.*', 'Administrasi'],
             ['Pengguna', 'admin.pengguna.index', 'pengguna', 'admin.pengguna.*'],
             ['Pengaturan', 'admin.pengaturan.index', 'pengaturan', 'admin.pengaturan.*'],
+            ['Pesan Kontak', 'admin.pesan-kontak.index', 'pesanan', 'admin.pesan-kontak.*'],
+            ['Log Audit', 'admin.log-audit.index', 'laporan', 'admin.log-audit.*'],
         ];
     @endphp
 

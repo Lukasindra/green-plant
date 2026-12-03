@@ -6,6 +6,7 @@ use App\Exceptions\StokTidakCukup;
 use App\Http\Controllers\Controller;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use App\Models\Retur;
 use App\Models\TransaksiMidtrans;
 use App\Services\JadwalJasa;
 use App\Services\PembayaranService;
@@ -58,6 +59,7 @@ class PesananController extends Controller
             'pesanan' => $pesanan,
             'tipe' => 'produk',
             'transaksi' => $this->transaksi($pesanan),
+            'retur' => Retur::terakhir($pesanan),
         ]);
     }
 
@@ -73,6 +75,7 @@ class PesananController extends Controller
             'pesanan' => $pesanan,
             'tipe' => 'jasa',
             'transaksi' => $this->transaksi($pesanan),
+            'retur' => Retur::terakhir($pesanan),
             'batasAwal' => now(JadwalJasa::ZONA)->startOfMinute(),
             'jamOperasional' => app(JadwalJasa::class)->jamOperasional(),
         ]);
@@ -269,6 +272,8 @@ class PesananController extends Controller
 
         if ($aksi === 'dikirim') {
             DB::afterCommit(fn () => PemberitahuanPesanan::kirim($pesanan, 'dikirim', $tipe));
+        } elseif ($aksi === 'selesai') {
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirimWhatsApp($pesanan, 'selesai', $tipe));
         }
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Jasa;
 use App\Models\Kategori;
 use App\Models\PesananJasa;
+use App\Models\Ulasan;
 use App\Services\JadwalJasa;
 use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
@@ -59,6 +60,7 @@ class JasaController extends Controller
         $customer = Auth::user()?->customer;
 
         return view('jasa.show', [
+            ...Ulasan::siapkanPublik($jasa),
             'jasa' => $jasa->load('kategori'),
             'alamat' => $customer?->alamat,
             'parameterKatalog' => $this->parameterKatalog($request),

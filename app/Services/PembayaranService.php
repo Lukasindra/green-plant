@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\StokTidakCukup;
+use App\Models\MutasiStok;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Produk;
@@ -510,36 +511,41 @@ class PembayaranService
 
     private function batalkanPesananTerkunci(PesananProduk|PesananJasa $pesanan, string $tipe, string $alasan, bool $bolehBatalkanPending): bool
     {
-        return DB::transaction(function () use ($pesanan, $tipe, $alasan, $bolehBatalkanPending): bool {
+        $segar = $pesanan->refresh();
+        if (! $this->masihBolehDibatalkan($segar)) {
+            return false;
+        }
+
+        $token = $segar->snap_token;
+        $orderId = $segar->getAttribute('midtrans_order_id') ?: ($token ? $segar->invoice_number : null);
+        $hasil = filled($orderId)
+            ? $this->sinkronkan($segar, $tipe)
+            : ['status' => 'pending', 'belum_ada' => true];
+
+        if ($bolehBatalkanPending && $hasil['status'] === 'pending' && ! ($hasil['belum_ada'] ?? false)) {
+            $hasil = $this->tutupTransaksiAktif($segar, $tipe, $orderId);
+        }
+
+        $transaksiBelumAda = $hasil['belum_ada'] ?? false;
+        if ($transaksiBelumAda && filled($segar->getAttribute('payment_provider'))
+            && (! $segar->pembayaranKedaluwarsa()
+                || filled($segar->getAttribute('va_number')) || filled($segar->getAttribute('qr_url')))) {
+            return false;
+        }
+        if (! $transaksiBelumAda && $hasil['status'] !== 'failed') {
+            return false;
+        }
+
+        if ($transaksiBelumAda && filled($token) && ! $this->midtrans->batalkanSesiSnap($token)) {
+            Log::warning('Pembatalan sesi Snap belum dapat dikonfirmasi.', ['order_id' => $orderId]);
+
+            return false;
+        }
+
+        return DB::transaction(function () use ($pesanan, $tipe, $alasan, $orderId, $token): bool {
             $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
-
-            if (! $segar->masihBelumDibayar() || in_array($segar->status_pesanan, ['dibatalkan', 'dikirim', 'selesai', 'dijadwalkan', 'dikerjakan'], true)) {
-                return false;
-            }
-
-            $orderId = $segar->getAttribute('midtrans_order_id') ?: ($segar->snap_token ? $segar->invoice_number : null);
-            $hasil = filled($orderId)
-                ? $this->sinkronkan($segar, $tipe)
-                : ['status' => 'pending', 'belum_ada' => true];
-
-            if ($bolehBatalkanPending && $hasil['status'] === 'pending' && ! ($hasil['belum_ada'] ?? false)) {
-                $hasil = $this->tutupTransaksiAktif($segar, $tipe, $orderId);
-            }
-
-            $transaksiBelumAda = $hasil['belum_ada'] ?? false;
-            if ($transaksiBelumAda && filled($segar->getAttribute('payment_provider'))) {
-                if (! $segar->pembayaranKedaluwarsa()
-                    || filled($segar->getAttribute('va_number')) || filled($segar->getAttribute('qr_url'))) {
-                    return false;
-                }
-            }
-            if (! $transaksiBelumAda && $hasil['status'] !== 'failed') {
-                return false;
-            }
-
-            if ($transaksiBelumAda && filled($segar->snap_token) && ! $this->midtrans->batalkanSesiSnap($segar->snap_token)) {
-                Log::warning('Pembatalan sesi Snap belum dapat dikonfirmasi.', ['order_id' => $orderId]);
-
+            $idAktif = $segar->getAttribute('midtrans_order_id') ?: ($segar->snap_token ? $segar->invoice_number : null);
+            if (! $this->masihBolehDibatalkan($segar) || $idAktif !== $orderId || $segar->snap_token !== $token) {
                 return false;
             }
 
@@ -547,12 +553,19 @@ class PembayaranService
             $segar->save();
             if ($segar instanceof PesananProduk) {
                 $this->reservasi->lepas($segar);
+                app(VoucherService::class)->kembalikan($segar);
             }
             CatatanPesanan::catat($segar, 'dibatalkan', $alasan);
             DB::afterCommit(fn () => PemberitahuanPesanan::kirim($segar, 'dibatalkan', $tipe));
 
             return true;
         });
+    }
+
+    private function masihBolehDibatalkan(PesananProduk|PesananJasa $pesanan): bool
+    {
+        return $pesanan->masihBelumDibayar()
+            && ! in_array($pesanan->status_pesanan, ['dibatalkan', 'dikirim', 'selesai', 'dijadwalkan', 'dikerjakan'], true);
     }
 
     public function periksaTransaksi($pesanan, string $tipe, string $orderId): bool
@@ -591,7 +604,7 @@ class PembayaranService
      *
      * @return string|null Peringatan bila stok tidak cukup (pesanan tetap lunas)
      */
-    public function tandaiLunas($pesanan, string $tipe): ?string
+    public function tandaiLunas($pesanan, string $tipe, string $keterangan = 'Pembayaran dikonfirmasi Midtrans.'): ?string
     {
         $peringatan = null;
         $segar = null;
@@ -648,7 +661,7 @@ class PembayaranService
         });
 
         if ($segar) {
-            CatatanPesanan::catat($segar, 'lunas', 'Pembayaran dikonfirmasi Midtrans.');
+            CatatanPesanan::catat($segar, 'lunas', $keterangan);
 
             if ($peringatan) {
                 CatatanPesanan::catat($segar, 'perlu_tindakan', $peringatan);
@@ -783,7 +796,9 @@ class PembayaranService
         }
 
         foreach ($produkTerkunci as [$produk, $qty]) {
+            $stokSebelum = $produk->stok;
             $produk->decrement('stok', $qty);
+            MutasiStok::catat($produk, $stokSebelum, 'keluar', 'pesanan_produk', $pesanan->id, 'Pesanan lunas.');
         }
     }
 }

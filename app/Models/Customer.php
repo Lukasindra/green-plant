@@ -14,9 +14,19 @@ class Customer extends Model
 
     protected $fillable = ['akun_id', 'alamat'];
 
+    protected function casts(): array
+    {
+        return ['whatsapp_opt_in' => 'boolean'];
+    }
+
     public function akun(): BelongsTo
     {
         return $this->belongsTo(Akun::class, 'akun_id');
+    }
+
+    public function alamatTersimpan(): HasMany
+    {
+        return $this->hasMany(AlamatCustomer::class);
     }
 
     public function pesananProduk(): HasMany

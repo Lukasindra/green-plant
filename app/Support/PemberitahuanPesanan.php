@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Jobs\KirimWhatsAppPesanan;
 use App\Mail\PesananMail;
+use App\Models\PesananJasa;
+use App\Models\PesananProduk;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -15,6 +18,8 @@ class PemberitahuanPesanan
 {
     public static function kirim($pesanan, string $jenis, string $tipe = 'produk'): void
     {
+        self::kirimWhatsApp($pesanan, $jenis, $tipe);
+
         try {
             $email = $pesanan->customer?->akun?->email;
 
@@ -23,6 +28,19 @@ class PemberitahuanPesanan
             }
 
             Mail::to($email)->queue((new PesananMail($pesanan, $jenis, $tipe))->afterCommit());
+        } catch (\Throwable $e) {
+            if (! app()->runningUnitTests()) {
+                report($e);
+            }
+        }
+    }
+
+    public static function kirimWhatsApp(PesananProduk|PesananJasa $pesanan, string $jenis, string $tipe = 'produk'): void
+    {
+        try {
+            if ($pesanan->customer?->whatsapp_opt_in) {
+                KirimWhatsAppPesanan::dispatch($tipe, $pesanan->id, $jenis)->afterCommit();
+            }
         } catch (\Throwable $e) {
             if (! app()->runningUnitTests()) {
                 report($e);

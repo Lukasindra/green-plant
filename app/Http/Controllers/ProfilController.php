@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AlamatCustomer;
+use App\Support\SkemaCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -13,10 +15,16 @@ class ProfilController extends Controller
     public function index(Request $request): View
     {
         $akun = $request->user();
+        $daftarAlamat = AlamatCustomer::daftar($akun->customer);
+        $id = $request->integer('alamat');
+        $alamatEdit = $id > 0 ? $daftarAlamat->firstWhere('id', $id) : null;
+        abort_if($id > 0 && ! $alamatEdit, 404);
 
         return view('profil.index', [
             'akun' => $akun,
             'customer' => $akun->customer,
+            'daftarAlamat' => $daftarAlamat,
+            'alamatEdit' => $alamatEdit,
         ]);
     }
 
@@ -28,6 +36,7 @@ class ProfilController extends Controller
             'nama' => ['required', 'string', 'max:100'],
             'no_hp' => ['nullable', 'string', 'max:30'],
             'alamat' => ['nullable', 'string', 'max:500'],
+            'whatsapp_opt_in' => ['sometimes', 'boolean'],
         ], [
             'nama.required' => 'Nama wajib diisi.',
         ]);
@@ -39,6 +48,9 @@ class ProfilController extends Controller
         // Alamat hanya dimiliki akun customer.
         if ($akun->customer) {
             $akun->customer->alamat = $data['alamat'] ?? null;
+            if (array_key_exists('whatsapp_opt_in', $data) && SkemaCache::adaKolom('customer', 'whatsapp_opt_in')) {
+                $akun->customer->whatsapp_opt_in = (bool) $data['whatsapp_opt_in'];
+            }
             $akun->customer->save();
         }
 

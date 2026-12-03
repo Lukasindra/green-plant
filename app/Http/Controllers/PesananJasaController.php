@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananJasa;
+use App\Models\Retur;
+use App\Models\Ulasan;
 use App\Services\PembayaranService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -32,7 +34,7 @@ class PesananJasaController extends Controller
             $pesanan->load('riwayat');
         }
 
-        return view('pesanan-jasa.show', compact('pesanan'));
+        return view('pesanan-jasa.show', ['pesanan' => $pesanan, 'ulasan' => Ulasan::untukPesanan($pesanan), 'retur' => Retur::terakhir($pesanan)]);
     }
 
     public function invoice(PesananJasa $pesanan)

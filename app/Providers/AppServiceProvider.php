@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\AuditAdmin;
 use App\Support\SkemaCache;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
@@ -32,5 +33,8 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultView('pagination.admin');
         Paginator::defaultSimpleView('pagination.admin');
         Event::listen(MigrationsEnded::class, fn () => SkemaCache::bersihkan());
+        foreach (array_keys(AuditAdmin::MODEL) as $model) {
+            $model::observe(AuditAdmin::class);
+        }
     }
 }

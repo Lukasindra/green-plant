@@ -185,6 +185,7 @@
                 <nav aria-label="Bantuan dan kebijakan">
                     <p class="text-xs font-semibold uppercase tracking-wide text-brand-200">Bantuan</p>
                     <ul class="mt-3 space-y-2 text-sm">
+                        <li><a href="{{ route('lacak') }}" class="hover:underline">Lacak Pesanan</a></li>
                         <li><a href="{{ route('kontak') }}" class="hover:underline">Kontak</a></li>
                         <li><a href="{{ route('faq') }}" class="hover:underline">Pertanyaan Umum</a></li>
                         <li><a href="{{ route('privasi') }}" class="hover:underline">Kebijakan Privasi</a></li>

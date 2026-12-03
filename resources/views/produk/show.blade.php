@@ -67,4 +67,5 @@
         </div>
     </section>
 @endif
+<x-ulasan-publik :ulasan="$ulasanPublik" :ringkasan="$ringkasanUlasan" />
 @endsection

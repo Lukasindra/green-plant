@@ -77,6 +77,9 @@ class SeoPublik
                 $data['image'] = $foto;
             }
             $data['@type'] = $item instanceof Produk ? 'Product' : 'Service';
+            if ($item->ringkasan_ulasan) {
+                $data['aggregateRating'] = ['@type' => 'AggregateRating', ...$item->ringkasan_ulasan];
+            }
             $data['offers'] = [
                 '@type' => 'Offer',
                 'url' => $url,

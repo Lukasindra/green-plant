@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
 use App\Models\PesananProduk;
 use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanPesanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -51,22 +53,30 @@ class PengirimanController extends Controller
     public function selesai(Request $request, PesananProduk $pesanan): RedirectResponse
     {
         $this->kurirAtauTolak($request);
-        Gate::authorize('antar', $pesanan);
+        $berhasil = DB::transaction(function () use ($pesanan): bool {
+            $pesanan = PesananProduk::lockForUpdate()->findOrFail($pesanan->id);
+            Gate::authorize('antar', $pesanan);
+            if ($pesanan->status_pesanan !== 'dikirim') {
+                return false;
+            }
 
-        if ($pesanan->status_pesanan !== 'dikirim') {
+            $pesanan->status_pesanan = 'selesai';
+            if (Schema::hasColumn($pesanan->getTable(), 'tanggal_selesai')) {
+                $pesanan->tanggal_selesai = now();
+            }
+
+            $pesanan->save();
+            CatatanPesanan::catat($pesanan, 'selesai', 'Pengantaran dikonfirmasi selesai oleh kurir.');
+            DB::afterCommit(fn () => PemberitahuanPesanan::kirimWhatsApp($pesanan, 'selesai'));
+
+            return true;
+        });
+
+        if (! $berhasil) {
             return redirect()
                 ->route('kurir.show', $pesanan)
                 ->with('error', 'Pesanan ini tidak sedang dalam pengantaran.');
         }
-
-        $pesanan->status_pesanan = 'selesai';
-
-        if (Schema::hasColumn($pesanan->getTable(), 'tanggal_selesai')) {
-            $pesanan->tanggal_selesai = now();
-        }
-
-        $pesanan->save();
-        CatatanPesanan::catat($pesanan, 'selesai', 'Pengantaran dikonfirmasi selesai oleh kurir.');
 
         return redirect()
             ->route('kurir.index')

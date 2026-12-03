@@ -83,6 +83,9 @@
     @if ($tipe === 'produk')
         <div class="flex justify-between"><span class="text-gray-500">Ongkir</span><span>Rp {{ number_format($ongkir, 0, ',', '.') }}</span></div>
     @endif
+    @if ((int) ($pesanan->diskon_voucher ?? 0) > 0)
+        <div class="flex justify-between"><span>Potongan voucher</span><span>−Rp {{ number_format($pesanan->diskon_voucher, 0, ',', '.') }}</span></div>
+    @endif
     <div class="flex justify-between border-t border-gray-200 pt-2 text-base font-semibold">
         <span>Total</span><span class="text-brand-700">Rp {{ number_format((int) $pesanan->total_bayar, 0, ',', '.') }}</span>
     </div>

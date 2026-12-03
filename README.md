@@ -151,6 +151,35 @@ keputusan tersendiri.
   pengguna, pengaturan ongkir.
 - Kurir: daftar tugas antar dan konfirmasi selesai.
 
+## Fitur pelanggan dan operasional
+
+- Pembeli bisa mengulas produk atau jasa dari detail pesanan yang selesai. Moderasi ada di **Admin → Ulasan**.
+- Buat kode dan lihat rekap kuota di **Admin → Voucher**. Pelanggan menerapkan kode saat checkout keranjang atau langsung. Pembatalan pesanan yang belum dibayar mengembalikan kuota.
+- Halaman **Lacak Pesanan** di `/lacak` memakai nomor invoice dan email pemesan. Alamat tersimpan dikelola di **Profil Saya** dan bisa dipilih di checkout.
+- **Admin → Kartu Stok** mencatat perubahan stok dan menyediakan ekspor CSV sesuai filter produk dan tanggal.
+- Pelanggan mengajukan retur dari detail pesanan selesai. Admin meninjau di **Admin → Retur**, lalu memproses pengembalian dana secara manual di Midtrans. Persetujuan retur produk menambah stok dan mencatat mutasinya.
+- Pesan dari `/kontak` masuk **Admin → Pesan Kontak**. Bila email bantuan diatur, salinan pesan dimasukkan ke antrean email. Perubahan admin dapat diperiksa di **Admin → Log Audit**.
+
+### Notifikasi WhatsApp
+
+Pelanggan bisa mengaktifkan pemberitahuan WhatsApp dari profil. Worker antrean
+memeriksa kembali persetujuan sebelum mengirim. Mode `WHATSAPP_DRIVER=log`
+mencatat simulasi. Untuk pengiriman melalui WhatsApp Cloud API, atur nilai berikut.
+
+```env
+WHATSAPP_DRIVER=http
+WHATSAPP_API_VERSION=v23.0
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_TOKEN=
+WHATSAPP_TEMPLATE=
+WHATSAPP_LANGUAGE=id
+```
+
+Gunakan template utility yang telah disetujui dengan dua parameter teks pada
+body, berurutan nomor invoice dan status pesanan. Jalankan worker antrean setelah
+konfigurasi diperbarui. Pesan hanya dikirim ke nomor yang tersimpan pada profil
+pelanggan ketika pelanggan masih memberikan persetujuan.
+
 ## Testing
 
 ```bash

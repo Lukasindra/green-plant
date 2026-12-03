@@ -25,6 +25,13 @@
 
                 @if ($customer)
                     <x-textarea nama="alamat" label="Alamat pengiriman" :baris="3">{{ old('alamat', $customer->alamat) }}</x-textarea>
+                    @if (\App\Support\SkemaCache::adaKolom('customer', 'whatsapp_opt_in'))
+                        <input type="hidden" name="whatsapp_opt_in" value="0">
+                        <label class="flex items-start gap-2 text-sm text-gray-700">
+                            <input type="checkbox" name="whatsapp_opt_in" value="1" @checked(old('whatsapp_opt_in', $customer->whatsapp_opt_in))>
+                            Kirim pembaruan pesanan lewat WhatsApp ke nomor HP saya
+                        </label>
+                    @endif
                 @endif
 
                 <x-button>Simpan Profil</x-button>
@@ -49,4 +56,7 @@
         </section>
     </div>
 </div>
+@if ($customer && \App\Support\SkemaCache::adaTabel('alamat_customer'))
+    @include('profil.alamat', ['daftarAlamat' => $daftarAlamat, 'alamatEdit' => $alamatEdit, 'akun' => $akun])
+@endif
 @endsection

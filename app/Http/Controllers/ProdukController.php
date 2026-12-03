@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Akun;
 use App\Models\Kategori;
 use App\Models\Produk;
+use App\Models\Ulasan;
 use App\Support\PencarianKatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -89,6 +90,7 @@ class ProdukController extends Controller
             ->get();
 
         return view('produk.show', [
+            ...Ulasan::siapkanPublik($produk),
             'produk' => $produk->load('kategori'),
             'parameterKatalog' => $this->parameterKatalog($request, self::FILTER),
             'terkait' => $terkait,

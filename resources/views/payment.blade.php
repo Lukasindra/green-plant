@@ -279,6 +279,9 @@ $batasBayar = \App\Support\Waktu::wib($pesanan->pembayaran_kedaluwarsa_pada);
                 <dd>Rp {{ number_format($pesanan->ongkir, 0, ',', '.') }}</dd>
             </div>
             @endif
+            @if ((int) ($pesanan->diskon_voucher ?? 0) > 0)
+                <div class="flex justify-between gap-2"><dt>Potongan voucher</dt><dd>−Rp {{ number_format($pesanan->diskon_voucher, 0, ',', '.') }}</dd></div>
+            @endif
             <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-brand-50 p-3 font-semibold text-brand-900">
                 <dt>Total Pembayaran</dt>
                 <dd class="text-lg tabular-nums">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</dd>

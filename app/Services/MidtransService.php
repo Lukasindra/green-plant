@@ -118,7 +118,7 @@ class MidtransService
      *
      * @param  iterable  $baris  [['id'=>.., 'nama'=>.., 'harga'=>.., 'qty'=>..], ...]
      */
-    public static function itemDetails(iterable $baris, int $ongkir = 0): array
+    public static function itemDetails(iterable $baris, int $ongkir = 0, int $diskon = 0): array
     {
         $item = [];
 
@@ -138,6 +138,10 @@ class MidtransService
                 'quantity' => 1,
                 'name' => 'Ongkos kirim',
             ];
+        }
+
+        if ($diskon > 0) {
+            $item[] = ['id' => 'voucher', 'price' => -$diskon, 'quantity' => 1, 'name' => 'Potongan voucher'];
         }
 
         return $item;
