@@ -179,6 +179,10 @@ class PaymentController extends Controller
                     if ($hasil['belum_ada'] ?? false) {
                         $hasil = $this->pembayaran->terimaStatus($pesanan, $tipe, $aktif, ['transaction_status' => 'cancel']);
                     }
+                } else {
+                    Log::warning('Pembatalan sesi Snap belum dapat dikonfirmasi saat bayar ulang.', [
+                        'pesanan_id' => $pesanan->id,
+                    ]);
                 }
             } elseif ($hasil['status'] === 'pending' && ! $belumAda) {
                 if ($providerLama !== null && $adaInstruksi && ! $gantiMetode) {
@@ -220,10 +224,19 @@ class PaymentController extends Controller
             ]);
         } catch (StokTidakCukup $e) {
             return $this->keShow($tipe, $pesanan)->with('error', $e->getMessage());
-        } catch (\RuntimeException $e) {
+        } catch (\Throwable $e) {
             Log::warning('Bayar ulang Midtrans gagal.', ['pesanan_id' => $pesanan->id]);
 
-            return $this->keShow($tipe, $pesanan)->with('error', $e->getMessage());
+            $dipulihkan = $this->pembayaran->rekonsiliasiSetelahGagal($pesanan);
+
+            return $this->keShow($tipe, $pesanan)->with(
+                $dipulihkan ? 'status' : 'error',
+                $dipulihkan
+                    ? 'Pembayaran sudah dibuat di Midtrans. Instruksi ditampilkan di bawah ini.'
+                    : ($e instanceof \RuntimeException
+                        ? $e->getMessage()
+                        : 'Gagal membuat pembayaran Midtrans. Silakan coba lagi.')
+            );
         }
 
         return $this->keShow($tipe, $pesanan)->with('status', $provider === null

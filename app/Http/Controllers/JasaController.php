@@ -159,10 +159,17 @@ class JasaController extends Controller
             // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);
 
+            $dipulihkan = app(PembayaranService::class)->rekonsiliasiSetelahGagal($pesanan);
+
             return redirect()->route('payment.show', ['tipe' => 'jasa', 'pesanan' => $pesanan->id])
-                ->with('error', $e instanceof \RuntimeException
-                    ? $e->getMessage()
-                    : 'Gagal membuat pembayaran Midtrans. Silakan coba "Coba Bayar Ulang".');
+                ->with(
+                    $dipulihkan ? 'status' : 'error',
+                    $dipulihkan
+                        ? 'Pembayaran sudah dibuat di Midtrans. Instruksi ditampilkan di bawah ini.'
+                        : ($e instanceof \RuntimeException
+                            ? $e->getMessage()
+                            : 'Gagal membuat pembayaran Midtrans. Silakan coba "Coba Bayar Ulang".')
+                );
         }
 
         $pesanSukses = $paymentProvider !== null

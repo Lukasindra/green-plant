@@ -181,6 +181,28 @@ class MidtransCoreService
         return $body;
     }
 
+    /**
+     * Ubah respons status Core API menjadi bentuk yang sama dengan hasil charge.
+     *
+     * Dipakai saat charge terputus di jaringan tetapi transaksinya ternyata
+     * sudah dibuat Midtrans, sehingga VA/QRIS tetap bisa ditampilkan.
+     *
+     * @param  array<string, mixed>  $body
+     * @return array{
+     *     payment_type: string,
+     *     payment_provider: string,
+     *     transaction_id: ?string,
+     *     va_number: ?string,
+     *     qr_url: ?string,
+     *     expiry_time: ?Carbon,
+     *     raw: array<string, mixed>
+     * }
+     */
+    public function instruksiDariStatus(string $provider, array $body): array
+    {
+        return $this->parseResponse(strtolower($provider), $body);
+    }
+
     public function batalkan(string $orderId): bool
     {
         try {

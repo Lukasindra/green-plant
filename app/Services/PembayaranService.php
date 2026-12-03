@@ -219,6 +219,56 @@ class PembayaranService
     }
 
     /**
+     * Pulihkan instruksi setelah charge Core gagal di jaringan.
+     *
+     * Charge bisa saja sudah dibuat Midtrans walaupun responsnya hilang.
+     * Bila transaksi ditemukan masih pending, VA/QRIS diadopsi agar halaman
+     * pembayaran tidak menyuruh user membuat transaksi kedua. Bila transaksi
+     * belum ada, biarkan order_id tetap tersimpan supaya percobaan ulang
+     * memakai order_id yang sama (idempoten).
+     *
+     * @return bool true bila instruksi pembayaran kini tersedia atau pesanan sudah lunas
+     */
+    public function rekonsiliasiSetelahGagal(PesananProduk|PesananJasa $pesanan): bool
+    {
+        try {
+            $pesanan->refresh();
+            $orderId = (string) $pesanan->getAttribute('midtrans_order_id');
+            $provider = $pesanan->getAttribute('payment_provider');
+
+            if ($orderId === '' || ! is_string($provider) || $provider === '') {
+                return false;
+            }
+
+            $body = app(MidtransCoreService::class)->status($orderId);
+            $status = strtolower((string) ($body['transaction_status'] ?? ''));
+
+            if ($status === 'pending') {
+                $hasil = app(MidtransCoreService::class)->instruksiDariStatus($provider, $body);
+                $this->simpanChargeCore($pesanan, $orderId, $hasil);
+
+                $pesanan->refresh();
+
+                return filled($pesanan->getAttribute('va_number'))
+                    || filled($pesanan->getAttribute('qr_url'));
+            }
+
+            if (in_array($status, ['capture', 'settlement'], true)) {
+                $this->sinkronkan($pesanan, $pesanan instanceof PesananProduk ? 'produk' : 'jasa');
+
+                return $pesanan->fresh()?->sudahLunas() === true;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Rekonsiliasi setelah charge Midtrans gagal.', [
+                'pesanan_id' => $pesanan->id,
+                'pesan' => $e->getMessage(),
+            ]);
+        }
+
+        return false;
+    }
+
+    /**
      * Cari pesanan berdasarkan order_id Midtrans.
      *
      * order_id bisa berupa invoice_number (transaksi awal) atau

@@ -306,6 +306,63 @@ class MidtransCoreApiTest extends TestCase
         $this->assertDatabaseCount('transaksi_midtrans', 1);
     }
 
+    public function test_charge_timeout_tetapi_transaksi_ada_di_midtrans_langsung_menampilkan_instruksi(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) {
+            if (str_ends_with($request->url(), '/v2/charge')) {
+                throw new ConnectionException('Connection timed out');
+            }
+
+            if (str_ends_with($request->url(), '/status')) {
+                return Http::response([
+                    'status_code' => '200',
+                    'transaction_id' => 'trx-pulih',
+                    'payment_type' => 'bank_transfer',
+                    'transaction_status' => 'pending',
+                    'va_numbers' => [['bank' => 'bca', 'va_number' => '12345678901234']],
+                ]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $pesanan = $this->checkoutVa();
+
+        $this->assertSame('unpaid', $pesanan->status_pembayaran);
+        $this->assertSame('12345678901234', $pesanan->va_number);
+        $this->assertSame('trx-pulih', $pesanan->midtrans_transaction_id);
+        $this->assertDatabaseCount('transaksi_midtrans', 1);
+    }
+
+    public function test_bayar_ulang_provider_sama_tidak_memperpanjang_batas_pembayaran(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/v2/charge' => Http::response($this->responsVa()),
+            '*/v2/*/status' => Http::response([
+                'transaction_status' => 'pending',
+                'va_numbers' => [['bank' => 'bca', 'va_number' => '12345678901234']],
+            ]),
+        ]);
+
+        $pesanan = $this->checkoutVa();
+        $batas = $pesanan->pembayaran_kedaluwarsa_pada?->copy();
+        $this->assertNotNull($batas);
+
+        $this->travel(30)->minutes();
+
+        $this->post(route('payment.retry', ['tipe' => 'produk', 'pesanan' => $pesanan]), [
+            'payment_provider' => 'bca',
+        ])->assertSessionHas('info');
+
+        $pesanan->refresh();
+        $this->assertTrue($batas->equalTo($pesanan->pembayaran_kedaluwarsa_pada));
+        $this->assertCount(1, Http::recorded(
+            fn (Request $request): bool => str_ends_with($request->url(), '/v2/charge')
+        ));
+    }
+
     private function checkoutVa(bool $error = false): PesananProduk
     {
         [, $akun] = $this->buatCustomer('Pembeli VA');

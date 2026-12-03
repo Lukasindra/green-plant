@@ -340,8 +340,15 @@ class CheckoutController extends Controller
             // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);
 
+            $dipulihkan = app(PembayaranService::class)->rekonsiliasiSetelahGagal($pesanan);
+
             return redirect()->route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id])
-                ->with('error', $this->pesanError($e));
+                ->with(
+                    $dipulihkan ? 'status' : 'error',
+                    $dipulihkan
+                        ? 'Pembayaran sudah dibuat di Midtrans. Instruksi ditampilkan di bawah ini.'
+                        : $this->pesanError($e)
+                );
         }
 
         $pesanSukses = $paymentProvider !== null
