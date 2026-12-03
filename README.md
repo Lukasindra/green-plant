@@ -104,6 +104,9 @@ Jadwal jasa memakai WIB. `TOKO_DURASI_JASA_MENIT` menentukan durasi satu pesanan
 1. Siapkan backup PostgreSQL sebelum migrasi dan uji proses pemulihannya. Untuk
    normalisasi jadwal dan batas bayar, hentikan sementara trafik checkout, scheduler,
    dan worker sebelum migrasi agar data lama dan data UTC baru tidak tercampur.
+   Migrasi `2026_12_03_000001_normalisasi_waktu_pesanan_ke_utc` mengubah data dan
+   `down()`-nya sengaja tidak tersedia; rollback hanya bisa dilakukan dengan
+   memulihkan backup. Periksa `php artisan migrate:status` sebelum dan sesudah deploy.
 2. Gunakan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` HTTPS, dan
    `SESSION_SECURE_COOKIE=true`. Pertahankan `APP_KEY` yang dipakai instalasi.
    Zona waktu aplikasi UTC. Untuk beberapa instance, gunakan penyimpanan cache
