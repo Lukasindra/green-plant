@@ -98,6 +98,21 @@ class BerandaTest extends TestCase
         $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: https://toko.example.test/sitemap.xml');
     }
 
+    public function test_sitemap_menerbitkan_foto_dan_waktu_pembaruan_yang_tersedia(): void
+    {
+        Schema::table('produk', function (Blueprint $table): void {
+            $table->timestamp('updated_at')->nullable();
+        });
+        $foto = 'https://gambar.example.test/tanaman.webp?lebar=640&tinggi=480';
+        DB::table('produk')->where('id', 1)->update(['foto' => $foto, 'updated_at' => '2026-12-03 00:00:00']);
+
+        $xml = simplexml_load_string($this->get(route('sitemap'))->assertOk()->streamedContent());
+        $xml->registerXPathNamespace('peta', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $xml->registerXPathNamespace('image', 'http://www.google.com/schemas/sitemap-image/1.1');
+        $this->assertSame([$foto], array_map('strval', $xml->xpath('//image:image/image:loc')));
+        $this->assertSame(['2026-12-03T00:00:00+00:00'], array_map('strval', $xml->xpath('//peta:lastmod')));
+    }
+
     public function test_beranda_tetap_tampil_bila_tabel_katalog_belum_ada(): void
     {
         Schema::drop('produk');

@@ -22,7 +22,7 @@ class PemberitahuanPesanan
                 return;
             }
 
-            Mail::to($email)->send(new PesananMail($pesanan, $jenis, $tipe));
+            Mail::to($email)->queue((new PesananMail($pesanan, $jenis, $tipe))->afterCommit());
         } catch (\Throwable $e) {
             if (! app()->runningUnitTests()) {
                 report($e);

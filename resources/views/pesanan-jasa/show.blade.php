@@ -40,7 +40,14 @@
 
         <dl class="mb-4 grid grid-cols-[110px_1fr] gap-y-1 text-sm">
             <dt class="text-gray-500">Tanggal</dt><dd>{{ $pesanan->tanggal_pesan->translatedFormat('d M Y') }}</dd>
-            <dt class="text-gray-500">Jadwal (WIB)</dt><dd>{{ $pesanan->jadwal_pengerjaan?->translatedFormat('d M Y, H:i') ?? 'Belum dijadwalkan' }}</dd>
+            <dt class="text-gray-500">Jadwal (WIB)</dt>
+            <dd>
+                @if ($jadwalWib = \App\Support\Waktu::wib($pesanan->jadwal_pengerjaan))
+                    <time datetime="{{ $jadwalWib->toIso8601String() }}">{{ $jadwalWib->translatedFormat('d M Y, H:i') }}</time>
+                @else
+                    Belum dijadwalkan
+                @endif
+            </dd>
             <dt class="text-gray-500">Pembayaran</dt><dd><x-status-badge :nilai="$pesanan->status_pembayaran" /></dd>
             <dt class="text-gray-500">Status</dt><dd><x-status-badge :nilai="$pesanan->status_pesanan" /></dd>
             <dt class="text-gray-500">Invoice</dt><dd>{{ $pesanan->invoice_number ?? $pesanan->kode }}</dd>

@@ -7,8 +7,8 @@ use App\Models\Kategori;
 use App\Models\Produk;
 use App\Support\PencarianKatalog;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class ProdukController extends Controller
 {
@@ -22,22 +22,22 @@ class ProdukController extends Controller
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'kategori' => ['nullable', 'integer'],
-            'maks'     => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'maks' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'min_harga' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'stok' => ['nullable', 'in:tersedia,habis'],
-            'urut'     => ['nullable', 'in:terbaru,termurah,termahal'],
+            'urut' => ['nullable', 'in:terbaru,termurah,termahal'],
         ]);
 
         $kategoriAktif = $data['kategori'] ?? null;
-        $q             = trim((string) ($data['q'] ?? ''));
-        $urut          = $data['urut'] ?? 'terbaru';
+        $q = trim((string) ($data['q'] ?? ''));
+        $urut = $data['urut'] ?? 'terbaru';
 
         // Batas slider mengikuti harga produk tertinggi supaya produk mahal
         // tidak otomatis tersaring keluar dari katalog.
         $hargaTertinggi = (int) (Produk::max('harga') ?? 0);
-        $hargaMaksimum  = min(100000000, max(1000000, (int) (ceil($hargaTertinggi / 100000) * 100000)));
-        $maks           = $data['maks'] ?? $hargaMaksimum;
-        $batasHarga     = max($hargaMaksimum, (int) $maks);
+        $hargaMaksimum = min(100000000, max(1000000, (int) (ceil($hargaTertinggi / 100000) * 100000)));
+        $maks = $data['maks'] ?? $hargaMaksimum;
+        $batasHarga = max($hargaMaksimum, (int) $maks);
         $minHarga = (int) ($data['min_harga'] ?? 0);
         $stok = $data['stok'] ?? null;
 
@@ -66,12 +66,12 @@ class ProdukController extends Controller
             'produk' => $produk,
             'kategori' => Kategori::where('tipe', 'produk')->orderBy('nama')->get(),
             'kategoriAktif' => $kategoriAktif,
-            'maks'          => $maks,
-            'batasHarga'    => $batasHarga,
-            'urut'          => $urut,
-            'q'             => $q,
-            'minHarga'      => $minHarga,
-            'stok'          => $stok,
+            'maks' => $maks,
+            'batasHarga' => $batasHarga,
+            'urut' => $urut,
+            'q' => $q,
+            'minHarga' => $minHarga,
+            'stok' => $stok,
             'parameterKatalog' => $this->parameterKatalog($request, self::FILTER),
             'favoritProdukIds' => $akun?->favoritTampil($produk->getCollection()->modelKeys()) ?? [],
         ]);
@@ -89,7 +89,7 @@ class ProdukController extends Controller
             ->get();
 
         return view('produk.show', [
-            'produk'  => $produk->load('kategori'),
+            'produk' => $produk->load('kategori'),
             'parameterKatalog' => $this->parameterKatalog($request, self::FILTER),
             'terkait' => $terkait,
             'favoritProdukIds' => $akun?->favoritTampil([$produk->getKey(), ...$terkait->modelKeys()]) ?? [],

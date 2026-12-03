@@ -10,8 +10,8 @@ use App\Services\MidtransCoreService;
 use App\Services\MidtransService;
 use App\Services\PembayaranService;
 use App\Support\CatatanPesanan;
-use App\Support\PencarianKatalog;
 use App\Support\PemberitahuanPesanan;
+use App\Support\PencarianKatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,12 +30,12 @@ class JasaController extends Controller
     public function index(Request $request): View
     {
         $data = $request->validate([
-            'q'        => ['nullable', 'string', 'max:100'],
+            'q' => ['nullable', 'string', 'max:100'],
             'kategori' => ['nullable', 'integer'],
         ]);
 
         $kategoriAktif = $data['kategori'] ?? null;
-        $q             = trim((string) ($data['q'] ?? ''));
+        $q = trim((string) ($data['q'] ?? ''));
 
         $query = Jasa::with('kategori')->orderByDesc('id');
 
@@ -46,10 +46,10 @@ class JasaController extends Controller
         }
 
         return view('jasa.index', [
-            'jasa'          => $query->paginate(12)->withQueryString(),
-            'kategori'      => Kategori::where('tipe', 'jasa')->orderBy('nama')->get(),
+            'jasa' => $query->paginate(12)->withQueryString(),
+            'kategori' => Kategori::where('tipe', 'jasa')->orderBy('nama')->get(),
             'kategoriAktif' => $kategoriAktif,
-            'q'             => $q,
+            'q' => $q,
             'parameterKatalog' => $this->parameterKatalog($request),
         ]);
     }
@@ -59,8 +59,8 @@ class JasaController extends Controller
         $customer = Auth::user()?->customer;
 
         return view('jasa.show', [
-            'jasa'     => $jasa->load('kategori'),
-            'alamat'   => $customer?->alamat,
+            'jasa' => $jasa->load('kategori'),
+            'alamat' => $customer?->alamat,
             'parameterKatalog' => $this->parameterKatalog($request),
             'batasAwal' => JadwalJasa::waktuMinimum()->ceilMinute(),
             'jamOperasional' => $jadwal->jamOperasional(),
@@ -82,19 +82,19 @@ class JasaController extends Controller
         abort_if(! $customer, 403, 'Pemesanan jasa hanya untuk akun customer.');
 
         $data = $request->validate([
-            'qty'           => ['required', 'integer', 'min:1', 'max:10'],
-            'jadwal'        => ['required', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s'],
-            'alamat_lokasi'    => ['required', 'string', 'max:500'],
-            'catatan'          => ['nullable', 'string', 'max:500'],
-            'payment_provider' => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
+            'qty' => ['required', 'integer', 'min:1', 'max:10'],
+            'jadwal' => ['required', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s'],
+            'alamat_lokasi' => ['required', 'string', 'max:500'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+            'payment_provider' => ['nullable', 'string', 'in:'.implode(',', MidtransCoreService::PROVIDERS)],
         ], [
-            'qty.required'           => 'Jumlah pengerjaan wajib diisi.',
-            'qty.min'                => 'Jumlah pengerjaan minimal 1.',
-            'qty.max'                => 'Jumlah pengerjaan maksimal 10.',
-            'jadwal.required'        => 'Jadwal pengerjaan wajib dipilih.',
-            'jadwal.date_format'     => 'Gunakan tanggal dan jam pengerjaan dalam WIB.',
+            'qty.required' => 'Jumlah pengerjaan wajib diisi.',
+            'qty.min' => 'Jumlah pengerjaan minimal 1.',
+            'qty.max' => 'Jumlah pengerjaan maksimal 10.',
+            'jadwal.required' => 'Jadwal pengerjaan wajib dipilih.',
+            'jadwal.date_format' => 'Gunakan tanggal dan jam pengerjaan dalam WIB.',
             'alamat_lokasi.required' => 'Alamat lokasi pengerjaan wajib diisi.',
-            'payment_provider.in'    => 'Metode pembayaran yang dipilih tidak valid.',
+            'payment_provider.in' => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $total = $jasa->harga * $data['qty'];
@@ -103,20 +103,20 @@ class JasaController extends Controller
         $pesanan = DB::transaction(function () use ($jasa, $customer, $data, $total) {
             $punyaStatusPesanan = Schema::hasColumn('pesanan_jasa', 'status_pesanan');
             $jadwal = app(JadwalJasa::class)->pastikanTersedia($data['jadwal'], [(int) $jasa->id]);
-            $batasJadwal = Carbon::parse($jadwal, JadwalJasa::ZONA);
+            $batasJadwal = Carbon::parse($jadwal, 'UTC');
             if ($batasJadwal->lessThan(JadwalJasa::waktuMinimum())) {
                 throw ValidationException::withMessages(['jadwal' => 'Pilih jadwal sedikitnya enam menit dari sekarang agar ada waktu untuk membayar.']);
             }
 
             $pesanan = new PesananJasa([
-                'kode'          => 'JSA-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
-                'customer_id'   => $customer->id,
+                'kode' => 'JSA-'.now()->format('ymd').'-'.strtoupper(Str::random(4)),
+                'customer_id' => $customer->id,
                 'tanggal_pesan' => now(JadwalJasa::ZONA)->toDateString(),
                 'alamat_lokasi' => $data['alamat_lokasi'],
-                'catatan'       => $data['catatan'] ?? null,
+                'catatan' => $data['catatan'] ?? null,
             ]);
-            $pesanan->invoice_number    = $pesanan->buatInvoiceNumber();
-            $pesanan->total_bayar       = $total;
+            $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
+            $pesanan->total_bayar = $total;
             $pesanan->jadwal_pengerjaan = $jadwal;
             $pesanan->status_pembayaran = PesananJasa::STATUS_UNPAID;
             $pesanan->aturBatasPembayaran($batasJadwal);
@@ -128,9 +128,9 @@ class JasaController extends Controller
             $pesanan->save();
 
             $pesanan->detail()->create([
-                'jasa_id'  => $jasa->id,
-                'qty'      => $data['qty'],
-                'harga'    => $jasa->harga,   // harga saat transaksi
+                'jasa_id' => $jasa->id,
+                'qty' => $data['qty'],
+                'harga' => $jasa->harga,   // harga saat transaksi
                 'subtotal' => $total,
             ]);
 
@@ -142,40 +142,19 @@ class JasaController extends Controller
 
         $paymentProvider = $data['payment_provider'] ?? null;
         $itemDetails = MidtransService::itemDetails([[
-            'id'    => 'jasa-' . $jasa->id,
-            'nama'  => $jasa->nama,
+            'id' => 'jasa-'.$jasa->id,
+            'nama' => $jasa->nama,
             'harga' => $jasa->harga,
-            'qty'   => $data['qty'],
+            'qty' => $data['qty'],
         ]]);
         $infoPelanggan = [
-            'nama'  => Auth::user()->nama,
+            'nama' => Auth::user()->nama,
             'email' => Auth::user()->email,
             'no_hp' => Auth::user()->no_hp,
         ];
 
         try {
-            $orderId = $pesanan->invoice_number;         // order_id awal = invoice_number
-
-            if ($paymentProvider !== null) {
-                $hasil = app(MidtransCoreService::class)->charge(
-                    $orderId,
-                    (int) $pesanan->total_bayar,
-                    $paymentProvider,
-                    $itemDetails,
-                    $infoPelanggan,
-                    $pesanan->pembayaran_kedaluwarsa_pada
-                );
-                app(PembayaranService::class)->simpanChargeCore($pesanan, $orderId, $hasil);
-            } else {
-                $token = app(MidtransService::class)->snapToken(
-                    $orderId,
-                    (int) $pesanan->total_bayar,
-                    $itemDetails,
-                    $infoPelanggan,
-                    $pesanan->pembayaran_kedaluwarsa_pada
-                );
-                app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
-            }
+            app(PembayaranService::class)->buatAwal($pesanan, $paymentProvider, $itemDetails, $infoPelanggan);
         } catch (\Throwable $e) {
             // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);

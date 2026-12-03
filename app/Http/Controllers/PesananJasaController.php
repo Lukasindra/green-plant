@@ -43,7 +43,7 @@ class PesananJasaController extends Controller
 
         return view('invoice', [
             'pesanan' => $pesanan,
-            'tipe'    => 'jasa',
+            'tipe' => 'jasa',
         ]);
     }
 

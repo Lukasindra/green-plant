@@ -51,7 +51,7 @@
                                 <td class="px-3 py-3 text-right text-gray-700">Rp {{ number_format($item->harga, 0, ',', '.') }}</td>
                                 <td class="px-3 py-3 text-right text-gray-700">
                                     <span class="tabular-nums">{{ number_format($item->stok) }}</span>
-                                    @if ($item->stok <= \App\Models\Produk::BATAS_STOK_RENDAH)
+                                    @if ($item->stokRendah())
                                         <span class="mt-1 block whitespace-nowrap text-xs font-semibold {{ $item->stok === 0 ? 'text-red-700' : 'text-amber-800' }}">{{ $item->stok === 0 ? 'Habis' : 'Stok rendah' }}</span>
                                     @endif
                                 </td>

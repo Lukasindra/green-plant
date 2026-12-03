@@ -48,6 +48,7 @@ Route::get('/robots.txt', fn () => response("User-agent: *\nDisallow:\nSitemap: 
 Route::post('/midtrans/notifikasi', MidtransNotificationController::class)
     ->name('midtrans.notifikasi')
     ->middleware('throttle:120,1');
+// Alias lama untuk konfigurasi webhook Midtrans yang masih merujuk URL ini.
 Route::post('/api/midtrans/notification', MidtransNotificationController::class)
     ->name('api.midtrans.notification')
     ->middleware('throttle:120,1');
@@ -149,9 +150,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
     Route::put('/profil/password', [ProfilController::class, 'password'])->name('profil.password');
 
-    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
+    Route::get('/checkout', [CheckoutController::class, 'index'])->middleware('role:customer,redirect')->name('checkout.index');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');
-    Route::get('/checkout/langsung/{produk}', [CheckoutController::class, 'langsung'])->name('checkout.langsung');
+    Route::get('/checkout/langsung/{produk}', [CheckoutController::class, 'langsung'])->middleware('role:customer,redirect')->name('checkout.langsung');
     Route::post('/checkout/langsung/{produk}', [CheckoutController::class, 'storeLangsung'])->name('checkout.langsung.store')->middleware('throttle:10,1');
 
     Route::middleware('role:customer')->group(function () {
@@ -163,7 +164,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/jasa/{jasa}', [JasaController::class, 'pesan'])->name('jasa.pesan')->middleware('throttle:10,1');
     Route::get('/jasa/{jasa}/jadwal', [JasaController::class, 'jadwal'])->name('jasa.jadwal')->middleware('throttle:60,1');
 
-    // Midtrans Snap: popup pembayaran, callback sukses, dan bayar ulang.
+    // Midtrans Snap dan Core API: instruksi, verifikasi, dan bayar ulang.
     // {tipe} = produk|jasa. {pesanan} = id record pesanan.
     Route::get('/pembayaran/{tipe}/{pesanan}', [PaymentController::class, 'show'])->name('payment.show');
     Route::get('/pembayaran/{tipe}/{pesanan}/sukses', [PaymentController::class, 'success'])
@@ -173,13 +174,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/pembayaran/{tipe}/{pesanan}/bayar-ulang', [PaymentController::class, 'retry'])
         ->name('payment.retry')->middleware('throttle:10,1');
 
-    Route::get('/pesanan', [PesananController::class, 'index'])->name('pesanan.index');
+    Route::get('/pesanan', [PesananController::class, 'index'])->middleware('role:customer,redirect')->name('pesanan.index');
     Route::get('/pesanan/{pesanan}', [PesananController::class, 'show'])->name('pesanan.show');
     Route::get('/pesanan/{pesanan}/invoice', [PesananController::class, 'invoice'])->name('pesanan.invoice');
     Route::post('/pesanan/{pesanan}/batalkan', [PesananController::class, 'batalkan'])
         ->name('pesanan.batalkan')->middleware('throttle:10,1');
 
-    Route::get('/pesanan-jasa', [PesananJasaController::class, 'index'])->name('pesanan-jasa.index');
+    Route::get('/pesanan-jasa', [PesananJasaController::class, 'index'])->middleware('role:customer,redirect')->name('pesanan-jasa.index');
     Route::get('/pesanan-jasa/{pesanan}', [PesananJasaController::class, 'show'])->name('pesanan-jasa.show');
     Route::get('/pesanan-jasa/{pesanan}/invoice', [PesananJasaController::class, 'invoice'])->name('pesanan-jasa.invoice');
     Route::post('/pesanan-jasa/{pesanan}/batalkan', [PesananJasaController::class, 'batalkan'])

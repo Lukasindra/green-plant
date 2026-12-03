@@ -6,6 +6,7 @@ use App\Exceptions\StokTidakCukup;
 use App\Http\Controllers\Controller;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use App\Models\TransaksiMidtrans;
 use App\Services\JadwalJasa;
 use App\Services\PembayaranService;
 use App\Support\CatatanPesanan;
@@ -13,10 +14,12 @@ use App\Support\DaftarPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianPesanan;
 use App\Support\SkemaCache;
+use App\Support\Waktu;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -94,12 +97,12 @@ class PesananController extends Controller
         return $pesanan->detail()->whereNotNull('jasa_id')->pluck('jasa_id')->map(fn ($id): int => (int) $id)->all();
     }
 
-    private function transaksi(PesananProduk|PesananJasa $pesanan): \Illuminate\Support\Collection
+    private function transaksi(PesananProduk|PesananJasa $pesanan): Collection
     {
         $transaksi = SkemaCache::adaTabel('transaksi_midtrans') ? $pesanan->transaksiMidtrans()->latest('id')->get() : collect();
         $aktif = $pesanan->getAttribute('midtrans_order_id') ?: ($pesanan->snap_token ? $pesanan->invoice_number : null);
         if ($aktif && ! $transaksi->contains('order_id', $aktif)) {
-            $transaksi->prepend(new \App\Models\TransaksiMidtrans(['order_id' => $aktif, 'status' => $pesanan->status_pembayaran]));
+            $transaksi->prepend(new TransaksiMidtrans(['order_id' => $aktif, 'status' => $pesanan->status_pembayaran]));
         }
 
         return $transaksi;
@@ -201,6 +204,7 @@ class PesananController extends Controller
                 ? $this->kembali($request, $tipe, $pesanan, 'Stok dipotong. Pesanan siap dikirim.', 'status')
                 : $this->kembali($request, $tipe, $pesanan, 'Pesanan ini tidak menunggu konfirmasi stok.', 'error');
         }
+
         return DB::transaction(function () use ($request, $pesanan, $tipe, $aksi): RedirectResponse {
             $segar = $pesanan->newQuery()->lockForUpdate()->findOrFail($pesanan->getKey());
 
@@ -250,11 +254,11 @@ class PesananController extends Controller
     private function catatAksi($pesanan, string $aksi, string $tipe): void
     {
         $status = match ($aksi) {
-            'dikirim'     => 'dikirim',
-            'jadwalkan'   => 'dijadwalkan',
+            'dikirim' => 'dikirim',
+            'jadwalkan' => 'dijadwalkan',
             'mulai_kerja' => 'dikerjakan',
-            'selesai'     => 'selesai',
-            default       => null,
+            'selesai' => 'selesai',
+            default => null,
         };
 
         if ($status === null) {
@@ -291,7 +295,7 @@ class PesananController extends Controller
         }
 
         $data = $request->validate(['jadwal' => ['nullable', 'date_format:Y-m-d\TH:i,Y-m-d\TH:i:s,Y-m-d H:i:s']]);
-        $jadwal = $data['jadwal'] ?? $pesanan->jadwal_pengerjaan?->toDateTimeString();
+        $jadwal = $data['jadwal'] ?? Waktu::wib($pesanan->jadwal_pengerjaan)?->toDateTimeString();
         if (! $jadwal) {
             return null;
         }

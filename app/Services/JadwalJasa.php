@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Jasa;
 use App\Models\PesananJasa;
 use App\Support\Toko;
+use App\Support\Waktu;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
@@ -12,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 class JadwalJasa
 {
-    public const ZONA = 'Asia/Jakarta';
+    public const ZONA = Waktu::WIB;
 
     public static function waktuMinimum(): Carbon
     {
@@ -41,7 +42,7 @@ class JadwalJasa
     }
 
     /**
-     * @param list<int> $jasaIds
+     * @param  list<int>  $jasaIds
      * @return list<string>
      */
     public function slotTersedia(array $jasaIds, string $tanggal, Carbon $minimum, ?int $kecualiPesanan = null): array
@@ -55,10 +56,9 @@ class JadwalJasa
 
         $pesanan = $this->pesananAktif($jasaIds)
             ->when($kecualiPesanan, fn (Builder $query) => $query->whereKeyNot($kecualiPesanan))
-            ->where('jadwal_pengerjaan', '>', $buka->copy()->subMinutes($durasi)->toDateTimeString())
-            ->where('jadwal_pengerjaan', '<', $tutup->toDateTimeString())
-            ->pluck('jadwal_pengerjaan')
-            ->map(fn ($waktu) => $waktu->shiftTimezone(self::ZONA));
+            ->where('jadwal_pengerjaan', '>', $buka->copy()->subMinutes($durasi)->utc()->toDateTimeString())
+            ->where('jadwal_pengerjaan', '<', $tutup->copy()->utc()->toDateTimeString())
+            ->pluck('jadwal_pengerjaan');
 
         $pilihan = [];
         for ($jam = $buka->copy(); $jam->lessThanOrEqualTo($jamMulaiTerakhir); $jam->addMinutes(30)) {
@@ -85,28 +85,28 @@ class JadwalJasa
         $waktuSelesai = $jadwal->copy()->addMinutes($durasi);
         if ($jadwal->lessThan($buka) || $waktuSelesai->greaterThan($tutup)) {
             throw ValidationException::withMessages([
-                'jadwal' => 'Pilih jadwal yang mulai dan selesai dalam jam layanan ' . $buka->format('H:i') . '–' . $tutup->format('H:i') . ' WIB.',
+                'jadwal' => 'Pilih jadwal yang mulai dan selesai dalam jam layanan '.$buka->format('H:i').'–'.$tutup->format('H:i').' WIB.',
             ]);
         }
 
         if ($jasaIds === []) {
-            return $jadwal->toDateTimeString();
+            return $jadwal->utc()->toDateTimeString();
         }
 
         Jasa::query()->whereKey($jasaIds)->orderBy('id')->lockForUpdate()->get(['id']);
-        $awal = $jadwal->copy()->subMinutes($durasi)->toDateTimeString();
+        $awal = $jadwal->copy()->subMinutes($durasi)->utc()->toDateTimeString();
 
         $bentrok = $this->pesananAktif($jasaIds)
             ->when($kecualiPesanan, fn (Builder $query) => $query->whereKeyNot($kecualiPesanan))
             ->where('jadwal_pengerjaan', '>', $awal)
-            ->where('jadwal_pengerjaan', '<', $waktuSelesai->toDateTimeString())
+            ->where('jadwal_pengerjaan', '<', $waktuSelesai->utc()->toDateTimeString())
             ->exists();
 
         if ($bentrok) {
             throw ValidationException::withMessages(['jadwal' => 'Jadwal jasa tersebut sudah terisi. Pilih waktu lain (WIB).']);
         }
 
-        return $jadwal->toDateTimeString();
+        return $jadwal->utc()->toDateTimeString();
     }
 
     /** @return array{Carbon, Carbon} */

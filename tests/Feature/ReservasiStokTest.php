@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Akun;
 use App\Models\PesananProduk;
+use App\Services\MidtransService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -153,7 +154,7 @@ class ReservasiStokTest extends TestCase
 
         $pesanan = PesananProduk::query()->firstOrFail();
 
-        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+        $this->partialMock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'belum_ada']);
             $mock->shouldReceive('batalkanSesiSnap')->once()->andReturnTrue();
         });

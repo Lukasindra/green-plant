@@ -8,14 +8,15 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function showLogin(Request $request): \Illuminate\View\View
+    public function showLogin(Request $request): View
     {
         $kembali = $request->query('kembali');
         if (is_string($kembali) && str_starts_with($kembali, '/') && ! str_starts_with($kembali, '//')
-            && ! str_contains($kembali, "\\") && $request->hasValidSignature()) {
+            && ! str_contains($kembali, '\\') && $request->hasValidSignature()) {
             $request->session()->put('favorit.kembali', $kembali);
             $request->session()->forget('url.intended');
         }
@@ -26,7 +27,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $data = $request->validate([
-            'email'    => ['required', 'email'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
@@ -38,7 +39,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         // Admin ke dashboard admin, kurir ke daftar pengantarannya
-        /** @var \App\Models\Akun $akun */ 
+        /** @var Akun $akun */
         $akun = Auth::user();
         $kembaliFavorit = $request->session()->pull('favorit.kembali');
         if ($akun->isAdmin()) {
@@ -59,24 +60,24 @@ class AuthController extends Controller
     public function register(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'nama'     => ['required', 'string', 'max:100'],
-            'email'    => ['required', 'email', 'max:100', 'unique:akun,email'],
-            'no_hp'    => ['nullable', 'regex:/^[0-9+]{8,20}$/'],
-            'alamat'   => ['nullable', 'string', 'max:500'],
+            'nama' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:100', 'unique:akun,email'],
+            'no_hp' => ['nullable', 'regex:/^[0-9+]{8,20}$/'],
+            'alamat' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'email.unique'    => 'Email ini sudah terdaftar.',
-            'password.min'    => 'Password minimal 8 karakter.',
+            'email.unique' => 'Email ini sudah terdaftar.',
+            'password.min' => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak sama.',
-            'no_hp.regex'     => 'Nomor HP hanya berisi angka (8 sampai 20 digit).',
+            'no_hp.regex' => 'Nomor HP hanya berisi angka (8 sampai 20 digit).',
         ]);
 
         $akun = DB::transaction(function () use ($data) {
             $akun = new Akun([
-                'nama'     => $data['nama'],
-                'email'    => $data['email'],
+                'nama' => $data['nama'],
+                'email' => $data['email'],
                 'password' => $data['password'],   // di-hash otomatis oleh cast
-                'no_hp'    => $data['no_hp'] ?? null,
+                'no_hp' => $data['no_hp'] ?? null,
             ]);
             $akun->role = 'customer';              // peran selalu customer untuk pendaftaran publik
             $akun->save();
@@ -96,7 +97,7 @@ class AuthController extends Controller
         $lanjutCheckout = $urlCheckout === route('checkout.index') || preg_match('~^'.$polaLangsung.'$~D', $urlCheckout) === 1;
 
         return redirect()->to($lanjutCheckout ? $tujuan : ($kembaliFavorit ?? route('produk.index')))
-            ->with('status', 'Akun berhasil dibuat. Selamat datang, ' . $akun->nama . '!');
+            ->with('status', 'Akun berhasil dibuat. Selamat datang, '.$akun->nama.'!');
     }
 
     public function logout(Request $request)

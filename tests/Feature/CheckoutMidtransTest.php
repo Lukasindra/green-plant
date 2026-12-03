@@ -123,7 +123,7 @@ class CheckoutMidtransTest extends TestCase
         [$customer, $akun] = $this->buatCustomer('Citra Dewi');
         $id = $this->buatPesananProduk($customer, 'PSN-P-901', 115000, [
             'invoice_number' => 'INV-20261118-CD01',
-            'snap_token'     => 'snap-token-test-901',
+            'snap_token' => 'snap-token-test-901',
         ]);
 
         $this->withoutVite()
@@ -138,7 +138,7 @@ class CheckoutMidtransTest extends TestCase
     public function test_payment_show_forbidden_for_other_users(): void
     {
         [$customer, $akun] = $this->buatCustomer('Pemilik');
-        [, $penyusup]      = $this->buatCustomer('Penyusup');
+        [, $penyusup] = $this->buatCustomer('Penyusup');
         $id = $this->buatPesananProduk($customer, 'PSN-P-902', 50000);
 
         $this->actingAs($penyusup)
@@ -150,12 +150,12 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Dedi Gunawan');
         $id = $this->buatPesananProduk($customer, 'PSN-P-903', 150000, [
-            'invoice_number'    => 'INV-20261118-DG01',
-            'snap_token'        => 'snap-token-lama',
+            'invoice_number' => 'INV-20261118-DG01',
+            'snap_token' => 'snap-token-lama',
             'status_pembayaran' => 'failed',
         ]);
 
-        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+        $this->partialMock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'expire']);
         });
 
@@ -185,15 +185,15 @@ class CheckoutMidtransTest extends TestCase
 
         $id = $this->buatPesananProduk($customer, 'PSN-P-904', 115000, [
             'invoice_number' => 'INV-20261118-EK01',
-            'snap_token'     => 'snap-token-test-904',
+            'snap_token' => 'snap-token-test-904',
         ]);
 
         DB::table('detail_pesanan_produk')->insert([
             'pesanan_produk_id' => $id,
-            'produk_id'         => $produk,
-            'qty'               => 2,
-            'harga'             => 50000,
-            'subtotal'          => 100000,
+            'produk_id' => $produk,
+            'qty' => 2,
+            'harga' => 50000,
+            'subtotal' => 100000,
         ]);
 
         $this->actingAs($akun)
@@ -221,7 +221,7 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Nadia Puspita');
         $id = $this->buatPesananProduk($customer, 'PSN-P-913', 50000, [
-            'invoice_number'    => 'INV-20261123-NP01',
+            'invoice_number' => 'INV-20261123-NP01',
             'midtrans_order_id' => 'INV-20261123-NP01',
         ]);
 
@@ -229,18 +229,18 @@ class CheckoutMidtransTest extends TestCase
             $mock->shouldReceive('status')
                 ->once()
                 ->andReturn([
-                    'status_code'        => '201',
-                    'order_id'           => 'INV-20261123-NP01',
+                    'status_code' => '201',
+                    'order_id' => 'INV-20261123-NP01',
                     'transaction_status' => 'pending',
-                    'fraud_status'       => 'accept',
+                    'fraud_status' => 'accept',
                 ]);
         });
 
         $this->actingAs($akun)
             ->get(route('payment.success', ['tipe' => 'produk', 'pesanan' => $id]))
             ->assertRedirect(route('payment.show', [
-                'tipe'     => 'produk',
-                'pesanan'  => $id,
+                'tipe' => 'produk',
+                'pesanan' => $id,
                 'menunggu' => 1,
             ]))
             ->assertSessionHas('info');
@@ -254,7 +254,7 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Oscar Pratama');
         $id = $this->buatPesananProduk($customer, 'PSN-P-914', 50000, [
-            'invoice_number'    => 'INV-20261123-OP01',
+            'invoice_number' => 'INV-20261123-OP01',
             'midtrans_order_id' => 'INV-20261123-OP01',
         ]);
 
@@ -267,8 +267,8 @@ class CheckoutMidtransTest extends TestCase
         $this->actingAs($akun)
             ->get(route('payment.success', ['tipe' => 'produk', 'pesanan' => $id]))
             ->assertRedirect(route('payment.show', [
-                'tipe'     => 'produk',
-                'pesanan'  => $id,
+                'tipe' => 'produk',
+                'pesanan' => $id,
                 'menunggu' => 1,
             ]))
             ->assertSessionHas('info');
@@ -282,14 +282,14 @@ class CheckoutMidtransTest extends TestCase
         [$customer, $akun] = $this->buatCustomer('Putri Amelia');
         $id = $this->buatPesananProduk($customer, 'PSN-P-915', 50000, [
             'invoice_number' => 'INV-20261123-PA01',
-            'snap_token'     => 'snap-token-test-915',
+            'snap_token' => 'snap-token-test-915',
         ]);
 
         $html = $this->withoutVite()
             ->actingAs($akun)
             ->get(route('payment.show', [
-                'tipe'     => 'produk',
-                'pesanan'  => $id,
+                'tipe' => 'produk',
+                'pesanan' => $id,
                 'menunggu' => 1,
             ]))
             ->assertOk()
@@ -304,9 +304,9 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Fajar Nugroho');
         $produk = DB::table('produk')->insertGetId([
-            'nama'  => 'Kaktus',
+            'nama' => 'Kaktus',
             'harga' => 40000,
-            'stok'  => 5,
+            'stok' => 5,
         ]);
 
         $this->mock(MidtransService::class, function ($mock): void {
@@ -350,23 +350,23 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Hana Lestari');
         $produk = DB::table('produk')->insertGetId([
-            'nama'  => 'Lidah Mertua',
+            'nama' => 'Lidah Mertua',
             'harga' => 60000,
-            'stok'  => 4,
+            'stok' => 4,
         ]);
 
         $id = $this->buatPesananProduk($customer, 'PSN-P-906', 75000, [
-            'invoice_number'    => 'INV-20261123-HL01',
+            'invoice_number' => 'INV-20261123-HL01',
             'midtrans_order_id' => 'INV-20261123-HL01',
-            'snap_token'        => 'snap-token-test-906',
+            'snap_token' => 'snap-token-test-906',
         ]);
 
         DB::table('detail_pesanan_produk')->insert([
             'pesanan_produk_id' => $id,
-            'produk_id'         => $produk,
-            'qty'               => 1,
-            'harga'             => 60000,
-            'subtotal'          => 60000,
+            'produk_id' => $produk,
+            'qty' => 1,
+            'harga' => 60000,
+            'subtotal' => 60000,
         ]);
 
         $this->actingAs($akun)
@@ -395,28 +395,28 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Indra Wijaya');
         $produk = DB::table('produk')->insertGetId([
-            'nama'  => 'Calathea',
+            'nama' => 'Calathea',
             'harga' => 45000,
-            'stok'  => 6,
+            'stok' => 6,
         ]);
 
         $id = $this->buatPesananProduk($customer, 'PSN-P-908', 50000, [
-            'invoice_number'    => 'INV-20261123-IW01',
+            'invoice_number' => 'INV-20261123-IW01',
             'midtrans_order_id' => 'INV-20261123-IW01',
-            'snap_token'        => 'snap-token-test-908',
+            'snap_token' => 'snap-token-test-908',
         ]);
 
         DB::table('detail_pesanan_produk')->insert([
             'pesanan_produk_id' => $id,
-            'produk_id'         => $produk,
-            'qty'               => 1,
-            'harga'             => 45000,
-            'subtotal'          => 45000,
+            'produk_id' => $produk,
+            'qty' => 1,
+            'harga' => 45000,
+            'subtotal' => 45000,
         ]);
 
         $payload = $this->payloadNotifikasi('INV-20261123-IW01', '50000.00', 'settlement', [
             'transaction_id' => 'trx-abc-1',
-            'payment_type'   => 'qris',
+            'payment_type' => 'qris',
         ]);
 
         $this->postJson(route('midtrans.notifikasi'), $payload)->assertOk();
@@ -438,7 +438,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Nanda Pratama');
         $id = $this->buatPesananProduk($customer, 'PSN-P-916', 50000, [
-            'invoice_number'    => 'INV-20261123-NP02',
+            'invoice_number' => 'INV-20261123-NP02',
             'midtrans_order_id' => 'INV-20261123-NP02',
         ]);
 
@@ -457,7 +457,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Oki Ramadhan');
         $id = $this->buatPesananProduk($customer, 'PSN-P-917', 50000, [
-            'invoice_number'    => 'INV-20261123-OR01',
+            'invoice_number' => 'INV-20261123-OR01',
             'midtrans_order_id' => 'INV-20261123-OR01',
         ]);
 
@@ -476,7 +476,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Puput Lestari');
         $id = $this->buatPesananProduk($customer, 'PSN-P-918', 50000, [
-            'invoice_number'    => 'INV-20261123-PL01',
+            'invoice_number' => 'INV-20261123-PL01',
             'midtrans_order_id' => 'INV-20261123-PL01',
         ]);
 
@@ -495,7 +495,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Jaka Saputra');
         $id = $this->buatPesananProduk($customer, 'PSN-P-909', 50000, [
-            'invoice_number'    => 'INV-20261123-JS01',
+            'invoice_number' => 'INV-20261123-JS01',
             'midtrans_order_id' => 'INV-20261123-JS01',
         ]);
 
@@ -513,7 +513,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Kurnia Sari');
         $id = $this->buatPesananProduk($customer, 'PSN-P-910', 50000, [
-            'invoice_number'    => 'INV-20261123-KS01',
+            'invoice_number' => 'INV-20261123-KS01',
             'midtrans_order_id' => 'INV-20261123-KS01',
         ]);
 
@@ -543,7 +543,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Lukman Hakim');
         $id = $this->buatPesananProduk($customer, 'PSN-P-911', 50000, [
-            'invoice_number'    => 'INV-20261123-LH01',
+            'invoice_number' => 'INV-20261123-LH01',
             'midtrans_order_id' => 'INV-20261123-LH01-1700000000',
         ]);
 
@@ -561,7 +561,7 @@ class CheckoutMidtransTest extends TestCase
 
         [$customer] = $this->buatCustomer('Maya Anggita');
         $id = $this->buatPesananProduk($customer, 'PSN-P-912', 50000, [
-            'invoice_number'    => 'INV-20261123-MA01',
+            'invoice_number' => 'INV-20261123-MA01',
             'midtrans_order_id' => 'INV-20261123-MA01',
         ]);
 
@@ -576,22 +576,22 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Nadia Putri');
         $produk = DB::table('produk')->insertGetId([
-            'nama'  => 'Aglaonema',
+            'nama' => 'Aglaonema',
             'harga' => 60000,
-            'stok'  => 5,
+            'stok' => 5,
         ]);
 
         $id = $this->buatPesananProduk($customer, 'PSN-P-990', 75000, [
             'invoice_number' => 'INV-20261130-NP01',
-            'snap_token'     => 'snap-token-test-990',
+            'snap_token' => 'snap-token-test-990',
         ]);
 
         DB::table('detail_pesanan_produk')->insert([
             'pesanan_produk_id' => $id,
-            'produk_id'         => $produk,
-            'qty'               => 1,
-            'harga'             => 60000,
-            'subtotal'          => 60000,
+            'produk_id' => $produk,
+            'qty' => 1,
+            'harga' => 60000,
+            'subtotal' => 60000,
         ]);
 
         $this->mock(MidtransService::class, function ($mock): void {
@@ -616,35 +616,35 @@ class CheckoutMidtransTest extends TestCase
     {
         [$customer, $akun] = $this->buatCustomer('Oki Pratama');
         $produkCukup = DB::table('produk')->insertGetId([
-            'nama'  => 'Calathea',
+            'nama' => 'Calathea',
             'harga' => 50000,
-            'stok'  => 10,
+            'stok' => 10,
         ]);
         $produkKurang = DB::table('produk')->insertGetId([
-            'nama'  => 'Philodendron',
+            'nama' => 'Philodendron',
             'harga' => 70000,
-            'stok'  => 1,
+            'stok' => 1,
         ]);
 
         $id = $this->buatPesananProduk($customer, 'PSN-P-991', 205000, [
             'invoice_number' => 'INV-20261130-OP01',
-            'snap_token'     => 'snap-token-test-991',
+            'snap_token' => 'snap-token-test-991',
         ]);
 
         DB::table('detail_pesanan_produk')->insert([
             [
                 'pesanan_produk_id' => $id,
-                'produk_id'         => $produkCukup,
-                'qty'               => 2,
-                'harga'             => 50000,
-                'subtotal'          => 100000,
+                'produk_id' => $produkCukup,
+                'qty' => 2,
+                'harga' => 50000,
+                'subtotal' => 100000,
             ],
             [
                 'pesanan_produk_id' => $id,
-                'produk_id'         => $produkKurang,
-                'qty'               => 3,
-                'harga'             => 70000,
-                'subtotal'          => 210000,
+                'produk_id' => $produkKurang,
+                'qty' => 3,
+                'harga' => 70000,
+                'subtotal' => 210000,
             ],
         ]);
 
@@ -664,22 +664,22 @@ class CheckoutMidtransTest extends TestCase
         $statusCode = '200';
 
         return array_merge([
-            'order_id'           => $orderId,
-            'status_code'        => $statusCode,
-            'gross_amount'       => $gross,
+            'order_id' => $orderId,
+            'status_code' => $statusCode,
+            'gross_amount' => $gross,
             'transaction_status' => $status,
-            'fraud_status'       => 'accept',
-            'transaction_id'     => 'trx-' . uniqid(),
-            'payment_type'       => 'qris',
-            'signature_key'      => hash('sha512', $orderId . $statusCode . $gross . config('midtrans.server_key')),
+            'fraud_status' => 'accept',
+            'transaction_id' => 'trx-'.uniqid(),
+            'payment_type' => 'qris',
+            'signature_key' => hash('sha512', $orderId.$statusCode.$gross.config('midtrans.server_key')),
         ], $tambahan);
     }
 
     private function buatCustomer(string $nama): array
     {
         $akun = new Akun([
-            'nama'     => $nama,
-            'email'    => strtolower(str_replace(' ', '.', $nama)) . '.' . uniqid() . '@example.test',
+            'nama' => $nama,
+            'email' => strtolower(str_replace(' ', '.', $nama)).'.'.uniqid().'@example.test',
             'password' => Hash::make('password'),
         ]);
         $akun->role = 'customer';
@@ -687,7 +687,7 @@ class CheckoutMidtransTest extends TestCase
 
         $customerId = DB::table('customer')->insertGetId([
             'akun_id' => $akun->id,
-            'alamat'  => 'Jl. Anggrek No. 5',
+            'alamat' => 'Jl. Anggrek No. 5',
         ]);
 
         return [$customerId, $akun];
@@ -696,14 +696,14 @@ class CheckoutMidtransTest extends TestCase
     private function buatPesananProduk(int $customerId, string $kode, int $total, array $tambahan = []): int
     {
         return DB::table('pesanan_produk')->insertGetId(array_merge([
-            'kode'              => $kode,
-            'customer_id'       => $customerId,
-            'tanggal_pesan'     => now()->toDateString(),
+            'kode' => $kode,
+            'customer_id' => $customerId,
+            'tanggal_pesan' => now()->toDateString(),
             'alamat_pengiriman' => 'Jl. Anggrek No. 5',
-            'total_bayar'       => $total,
-            'ongkir'            => 15000,
+            'total_bayar' => $total,
+            'ongkir' => 15000,
             'status_pembayaran' => 'unpaid',
-            'status_pesanan'    => 'menunggu_pembayaran',
+            'status_pesanan' => 'menunggu_pembayaran',
         ], $tambahan));
     }
 }

@@ -42,7 +42,7 @@ class SinkronkanPembayaranTest extends TestCase
     public function test_command_marks_settled_orders_as_paid(): void
     {
         $produk = $this->buatPesanan('pesanan_produk', 'PSN-P-400', 'INV-20261123-P01');
-        $jasa   = $this->buatPesanan('pesanan_jasa', 'PSN-J-400', 'INV-20261123-J01');
+        $jasa = $this->buatPesanan('pesanan_jasa', 'PSN-J-400', 'INV-20261123-J01');
 
         $this->artisan('pesanan:sinkronkan-pembayaran')
             ->expectsOutputToContain('Pesanan produk diperiksa: 1, lunas: 1')
@@ -62,9 +62,9 @@ class SinkronkanPembayaranTest extends TestCase
 
         $this->mock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn([
-                'status_code'        => '201',
+                'status_code' => '201',
                 'transaction_status' => 'pending',
-                'fraud_status'       => 'accept',
+                'fraud_status' => 'accept',
             ]);
         });
 
@@ -82,7 +82,7 @@ class SinkronkanPembayaranTest extends TestCase
 
         $this->mock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn([
-                'status_code'        => '407',
+                'status_code' => '407',
                 'transaction_status' => 'expire',
             ]);
         });
@@ -92,7 +92,7 @@ class SinkronkanPembayaranTest extends TestCase
             ->assertSuccessful();
 
         $this->assertDatabaseHas('pesanan_produk', [
-            'id'                => $id,
+            'id' => $id,
             'status_pembayaran' => 'failed',
         ]);
     }
@@ -125,9 +125,9 @@ class SinkronkanPembayaranTest extends TestCase
         $this->artisan('pesanan:sinkronkan-pembayaran')->assertSuccessful();
 
         $this->assertDatabaseHas('pesanan_produk', [
-            'id'                => $id,
+            'id' => $id,
             'status_pembayaran' => 'unpaid',
-            'status_pesanan'    => 'dibatalkan',
+            'status_pesanan' => 'dibatalkan',
         ]);
     }
 
@@ -158,13 +158,13 @@ class SinkronkanPembayaranTest extends TestCase
     private function buatPesanan(string $tabel, string $kode, ?string $orderId, array $tambahan = []): int
     {
         return DB::table($tabel)->insertGetId(array_merge([
-            'kode'              => $kode,
-            'invoice_number'    => $orderId,
+            'kode' => $kode,
+            'invoice_number' => $orderId,
             'midtrans_order_id' => $orderId,
-            'tanggal_pesan'     => now()->toDateString(),
-            'total_bayar'       => 50000,
+            'tanggal_pesan' => now()->toDateString(),
+            'total_bayar' => 50000,
             'status_pembayaran' => 'unpaid',
-            'status_pesanan'    => 'diproses',
+            'status_pesanan' => 'diproses',
         ], $tambahan));
     }
 }

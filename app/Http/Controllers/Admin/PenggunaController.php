@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Akun;
 use App\Models\Customer;
 use App\Models\Karyawan;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -45,7 +46,7 @@ class PenggunaController extends Controller
         ]);
     }
 
-    public function store(Request $request): \Illuminate\Http\RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
@@ -89,7 +90,7 @@ class PenggunaController extends Controller
         ]);
     }
 
-    public function update(Request $request, Akun $pengguna): \Illuminate\Http\RedirectResponse
+    public function update(Request $request, Akun $pengguna): RedirectResponse
     {
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
@@ -132,7 +133,7 @@ class PenggunaController extends Controller
             ->with('status', 'Pengguna diperbarui.');
     }
 
-    public function destroy(Request $request, Akun $pengguna): \Illuminate\Http\RedirectResponse
+    public function destroy(Request $request, Akun $pengguna): RedirectResponse
     {
         if ($pengguna->id === $request->user()->id) {
             return redirect()

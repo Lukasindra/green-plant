@@ -4,7 +4,8 @@
 
 @section('isi')
 <x-langkah-checkout :aktif="1" />
-<h1 data-keranjang class="mb-5 text-2xl font-semibold text-brand-900">Keranjang Belanja</h1>
+<div data-keranjang>
+<h1 class="mb-5 text-2xl font-semibold text-brand-900">Keranjang Belanja</h1>
 
 @if ($perubahanStok)
     <div role="status" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
@@ -133,4 +134,5 @@
     </div>
 @endif
 
+</div>
 @endsection

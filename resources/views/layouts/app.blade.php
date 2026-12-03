@@ -165,7 +165,7 @@
         @yield('isi')
     </main>
 
-    <footer class="mt-8 bg-brand-900 text-brand-100">
+    <footer data-gelap class="mt-8 bg-brand-900 text-brand-100">
         <div class="mx-auto max-w-[90rem] px-4 py-8">
             <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
                 <div>

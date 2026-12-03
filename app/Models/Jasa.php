@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Support\SkemaCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Jasa extends Model
 {
+    public const CREATED_AT = null;
+
     protected $table = 'jasa';
-    public $timestamps = false;
+
     protected $fillable = ['kategori_id', 'nama', 'deskripsi', 'harga', 'satuan', 'foto'];
 
     protected function casts(): array
@@ -16,5 +19,13 @@ class Jasa extends Model
         return ['harga' => 'integer'];
     }
 
-    public function kategori(): BelongsTo { return $this->belongsTo(Kategori::class, 'kategori_id'); }
+    public function usesTimestamps(): bool
+    {
+        return parent::usesTimestamps() && SkemaCache::adaKolom($this->getTable(), $this->getUpdatedAtColumn());
+    }
+
+    public function kategori(): BelongsTo
+    {
+        return $this->belongsTo(Kategori::class, 'kategori_id');
+    }
 }

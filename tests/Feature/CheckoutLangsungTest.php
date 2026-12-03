@@ -145,7 +145,7 @@ class CheckoutLangsungTest extends TestCase
     {
         [, $akun] = $this->buatCustomer('Dina Rahma');
         $produkKeranjang = $this->buatProduk('Kaktus', 30000, 8);
-        $produkLangsung  = $this->buatProduk('Anggrek Bulan', 120000, 5);
+        $produkLangsung = $this->buatProduk('Anggrek Bulan', 120000, 5);
 
         $response = $this->withSession(['cart' => [$produkKeranjang => 2]])
             ->actingAs($akun)
@@ -189,7 +189,13 @@ class CheckoutLangsungTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('checkout.langsung', $produkId))
-            ->assertForbidden();
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('info');
+
+        $admin->forceFill(['role' => 'kurir'])->save();
+        $this->actingAs($admin)->get(route('pesanan.index'))
+            ->assertRedirect(route('kurir.index'))
+            ->assertSessionHas('info');
     }
 
     public function test_checkout_sebagian_produk_dari_keranjang_menyisakan_produk_lain(): void
@@ -254,7 +260,7 @@ class CheckoutLangsungTest extends TestCase
 
         DB::table('produk')->where('id', $produkA)->update(['harga' => 50000]);
         $this->post(route('keranjang.ubah'), ['produk_id' => $produkA, 'aksi' => 'tambah'])
-            ->assertSessionHas('cart.' . $produkA, 2);
+            ->assertSessionHas('cart.'.$produkA, 2);
         $this->post(route('checkout.store'), $pilihan + [
             'alamat_pengiriman' => $alamat,
             'ringkasan' => $ringkasan,
@@ -307,7 +313,7 @@ class CheckoutLangsungTest extends TestCase
     {
         $akun = new Akun([
             'nama' => $nama,
-            'email' => strtolower(str_replace(' ', '.', $nama)) . '.' . uniqid() . '@example.test',
+            'email' => strtolower(str_replace(' ', '.', $nama)).'.'.uniqid().'@example.test',
             'password' => Hash::make('password'),
         ]);
         $akun->role = 'customer';

@@ -11,8 +11,8 @@
     @endif
 </div>
 
-<form id="form-checkout" method="POST" action="{{ $formAction ?? route('checkout.store') }}"
-      class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
+<form method="POST" data-judul-memproses="Memproses pembayaran…" action="{{ $formAction ?? route('checkout.store') }}"
+      class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
     @csrf
     <input type="hidden" name="ringkasan" value="{{ $ringkasan }}">
     @if (! empty($langsung))
@@ -56,25 +56,11 @@
             </div>
         </dl>
 
-        <x-button id="tombol-bayar-checkout" type="submit" class="mt-5 w-full py-3">Bayar Sekarang</x-button>
+        <x-button type="submit" class="mt-5 w-full py-3">Bayar Sekarang</x-button>
         @if (empty($langsung))
             <x-button varian="outline" :href="route('keranjang.index')" class="mt-2 w-full">Ubah Pilihan</x-button>
         @endif
         <p class="mt-3 text-xs leading-relaxed text-gray-500">Instruksi pembayaran Virtual Account atau QRIS akan langsung tampil di halaman berikutnya.</p>
     </section>
 </form>
-
-<script>
-    (function () {
-        var form = document.getElementById('form-checkout');
-        var tombol = document.getElementById('tombol-bayar-checkout');
-        if (!form || !tombol) return;
-
-        form.addEventListener('submit', function () {
-            tombol.disabled = true;
-            tombol.classList.add('opacity-70', 'cursor-wait');
-            tombol.textContent = 'Memproses pembayaran...';
-        });
-    })();
-</script>
 @endsection

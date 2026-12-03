@@ -187,7 +187,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
     {
         [$customer] = $this->buatCustomer('Yuni Astuti');
         $id = $this->buatPesananProduk($customer, 'PSN-P-350', 60000, [
-            'tanggal_pesan'     => $this->hariLalu(3),
+            'tanggal_pesan' => $this->hariLalu(3),
             'midtrans_order_id' => 'INV-20261026-YA01',
         ]);
 
@@ -204,16 +204,16 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
     {
         [$customer] = $this->buatCustomer('Zahra Nabila');
         $id = $this->buatPesananProduk($customer, 'PSN-P-351', 60000, [
-            'tanggal_pesan'     => $this->hariLalu(3),
+            'tanggal_pesan' => $this->hariLalu(3),
             'midtrans_order_id' => 'INV-20261026-ZN01',
         ]);
 
         $this->mock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn([
-                'status_code'        => '201',
-                'order_id'           => 'INV-20261026-ZN01',
+                'status_code' => '201',
+                'order_id' => 'INV-20261026-ZN01',
                 'transaction_status' => 'pending',
-                'fraud_status'       => 'accept',
+                'fraud_status' => 'accept',
             ]);
         });
 
@@ -230,14 +230,14 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
     {
         [$customer] = $this->buatCustomer('Agus Setiawan');
         $id = $this->buatPesananProduk($customer, 'PSN-P-352', 60000, [
-            'tanggal_pesan'     => $this->hariLalu(3),
+            'tanggal_pesan' => $this->hariLalu(3),
             'midtrans_order_id' => 'INV-20261026-AS01',
-            'snap_token'        => 'snap-as01',
+            'snap_token' => 'snap-as01',
         ]);
 
         $this->mock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn([
-                'order_id'           => 'INV-20261026-AS01',
+                'order_id' => 'INV-20261026-AS01',
                 'transaction_status' => 'belum_ada',
             ]);
             $mock->shouldReceive('batalkanSesiSnap')->once()->with('snap-as01')->andReturnTrue();
@@ -254,7 +254,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
     {
         [$customer] = $this->buatCustomer('Bella Safitri');
         $id = $this->buatPesananProduk($customer, 'PSN-P-353', 60000, [
-            'tanggal_pesan'     => $this->hariLalu(3),
+            'tanggal_pesan' => $this->hariLalu(3),
             'midtrans_order_id' => 'INV-20261026-BS01',
         ]);
 
@@ -273,7 +273,7 @@ class BatalkanPesananKedaluwarsaTest extends TestCase
     {
         [$customer] = $this->buatCustomer('Cindy Maharani');
         $id = $this->buatPesananProduk($customer, 'PSN-P-354', 60000, [
-            'tanggal_pesan'     => $this->hariLalu(5),
+            'tanggal_pesan' => $this->hariLalu(5),
             'midtrans_order_id' => 'INV-20261026-CM01',
         ]);
 

@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Support\SkemaCache;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,5 +31,6 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::defaultView('pagination.admin');
         Paginator::defaultSimpleView('pagination.admin');
+        Event::listen(MigrationsEnded::class, fn () => SkemaCache::bersihkan());
     }
 }

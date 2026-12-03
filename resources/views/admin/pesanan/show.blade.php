@@ -52,7 +52,7 @@
                         <dt class="text-gray-500">Catatan</dt><dd class="whitespace-pre-line">{{ $pesanan->catatan }}</dd>
                     @endif
                     @if ($pesanan->jadwal_pengerjaan)
-                        <dt class="text-gray-500">Jadwal</dt><dd>{{ $pesanan->jadwal_pengerjaan->translatedFormat('d M Y H:i') }} WIB</dd>
+                        <dt class="text-gray-500">Jadwal</dt><dd>{{ \App\Support\Waktu::wib($pesanan->jadwal_pengerjaan)->translatedFormat('d M Y H:i') }} WIB</dd>
                     @endif
                 @endif
             </dl>
@@ -123,7 +123,7 @@
                                 <input type="hidden" name="dari" value="detail">
                                 <input type="hidden" name="aksi" value="jadwalkan">
                                 <x-pemilih-jadwal :batas-awal="$batasAwal" :jam-operasional="$jamOperasional"
-                                    :nilai="$pesanan->jadwal_pengerjaan?->format('Y-m-d\TH:i')" />
+                                    :nilai="\App\Support\Waktu::wib($pesanan->jadwal_pengerjaan)?->format('Y-m-d\TH:i')" />
                                 <x-button varian="brand-outline" class="w-full">
                                     {{ $statusPesanan === 'dijadwalkan' ? 'Jadwalkan Ulang' : 'Jadwalkan Pengerjaan' }}
                                 </x-button>

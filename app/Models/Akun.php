@@ -44,7 +44,7 @@ class Akun extends Authenticatable
     }
 
     /** @param list<int> $produkIds
-     *  @return list<int>
+     * @return list<int>
      */
     public function favoritTampil(array $produkIds): array
     {
@@ -58,7 +58,7 @@ class Akun extends Authenticatable
     private function tabelFavoritTersedia(): bool
     {
         $atribut = request()->attributes;
-        $kunci = self::class . '.tabel_favorit';
+        $kunci = self::class.'.tabel_favorit';
         if (! $atribut->has($kunci)) {
             $atribut->set($kunci, Schema::hasTable('produk_favorit'));
         }
@@ -66,9 +66,20 @@ class Akun extends Authenticatable
         return $atribut->get($kunci);
     }
 
-    public function isAdmin(): bool    { return $this->role === 'admin'; }
-    public function isKurir(): bool    { return $this->role === 'kurir'; }
-    public function isCustomer(): bool { return $this->role === 'customer'; }
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    public function isKurir(): bool
+    {
+        return $this->role === 'kurir';
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->role === 'customer';
+    }
 
     /** Gunakan email reset berbahasa Indonesia, bukan template bawaan Laravel. */
     public function sendPasswordResetNotification($token): void

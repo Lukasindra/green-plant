@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class JasaController extends Controller
@@ -147,7 +148,7 @@ class JasaController extends Controller
         $image = $request->file('foto');
         $photo = $image->hashName();
         if (File::put($directory.'/'.$photo, $image->get()) === false) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'foto' => 'Foto gagal disimpan. Silakan coba lagi.',
             ]);
         }

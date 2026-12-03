@@ -24,6 +24,17 @@ class SeoPublik
         return rtrim(config('app.url'), '/').route($rute, $parameter, false);
     }
 
+    public static function gambarKatalog(string $tipe, ?string $foto): ?string
+    {
+        if ($foto && preg_match('#^https?://#i', $foto) && filter_var($foto, FILTER_VALIDATE_URL)) {
+            return $foto;
+        }
+
+        $path = FotoKatalog::path($tipe, $foto);
+
+        return $path ? rtrim(config('app.url'), '/').'/'.$path : null;
+    }
+
     public static function metadata(string $judul): ?array
     {
         $rute = request()->route()?->getName();
@@ -45,7 +56,7 @@ class SeoPublik
         $url = self::url($rute, $parameter);
         $deskripsi = self::HALAMAN[$rute] ?? Str::limit(Str::squish(strip_tags($item->deskripsi ?? '')), 155);
         $deskripsi = $deskripsi ?: $item->nama.' tersedia di katalog Green Plant.';
-        $gambar = '/images/brand/green-plant-share.jpg';
+        $gambar = rtrim(config('app.url'), '/').'/images/brand/green-plant-share.jpg';
 
         $data = ['@context' => 'https://schema.org', '@type' => 'WebPage', 'name' => $judul, 'url' => $url, 'description' => $deskripsi];
         if ($rute === 'beranda') {
@@ -60,10 +71,10 @@ class SeoPublik
 
         if ($item) {
             $tipe = $item instanceof Produk ? 'produk' : 'jasa';
-            $foto = FotoKatalog::path($tipe, $item->foto);
+            $foto = self::gambarKatalog($tipe, $item->foto);
             if ($foto) {
-                $gambar = '/'.$foto;
-                $data['image'] = rtrim(config('app.url'), '/').$gambar;
+                $gambar = $foto;
+                $data['image'] = $foto;
             }
             $data['@type'] = $item instanceof Produk ? 'Product' : 'Service';
             $data['offers'] = [
@@ -82,7 +93,7 @@ class SeoPublik
         return [
             'url' => $url,
             'deskripsi' => $deskripsi,
-            'gambar' => rtrim(config('app.url'), '/').$gambar,
+            'gambar' => $gambar,
             'tipe' => $item instanceof Produk ? 'product' : 'website',
             'robots' => $difilter ? 'noindex,follow' : 'index,follow',
             'data' => json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE),

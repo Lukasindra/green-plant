@@ -82,8 +82,8 @@ class SinkronkanPembayaran extends Command
 
             $this->info(
                 "Pesanan {$nama} diperiksa: {$ringkasan['diperiksa']}, "
-                . "lunas: {$ringkasan['paid']}, menunggu: {$ringkasan['pending']}, "
-                . "gagal: {$ringkasan['failed']}, tidak diketahui: {$ringkasan['lainnya']}"
+                ."lunas: {$ringkasan['paid']}, menunggu: {$ringkasan['pending']}, "
+                ."gagal: {$ringkasan['failed']}, tidak diketahui: {$ringkasan['lainnya']}"
             );
 
             if ($ringkasan['lainnya'] > 0) {

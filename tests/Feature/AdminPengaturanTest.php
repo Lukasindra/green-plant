@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Akun;
+use App\Services\JadwalJasa;
+use App\Support\Toko;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -89,6 +93,25 @@ class AdminPengaturanTest extends TestCase
             ->assertSessionHasErrors('ongkir');
     }
 
+    public function test_pengaturan_dibaca_sekali_per_request_dan_diperbarui_pada_request_berikutnya(): void
+    {
+        DB::table('pengaturan')->insert(['kunci' => 'ongkir', 'nilai' => '20000']);
+        $jumlah = 0;
+        DB::listen(function (QueryExecuted $query) use (&$jumlah): void {
+            if (str_starts_with($query->sql, 'select "nilai", "kunci" from "pengaturan"')) {
+                $jumlah++;
+            }
+        });
+        Route::get('/cek-cache-pengaturan', fn (): array => [Toko::ongkir(), Toko::ongkir()]);
+
+        $this->get('/cek-cache-pengaturan')->assertExactJson([20000, 20000]);
+        $this->assertSame(1, $jumlah);
+
+        DB::table('pengaturan')->where('kunci', 'ongkir')->update(['nilai' => '25000']);
+        $this->get('/cek-cache-pengaturan')->assertExactJson([25000, 25000]);
+        $this->assertSame(2, $jumlah);
+    }
+
     public function test_kontak_dan_jam_layanan_menggunakan_pengaturan_admin(): void
     {
         $data = [
@@ -101,12 +124,12 @@ class AdminPengaturanTest extends TestCase
             ->put(route('admin.pengaturan.simpan'), $data)
             ->assertRedirect(route('admin.pengaturan.index'))
             ->assertSessionHasNoErrors();
-        $this->assertSame(['buka' => '09:30', 'tutup' => '16:00'], app(\App\Services\JadwalJasa::class)->jamOperasional());
+        $this->assertSame(['buka' => '09:30', 'tutup' => '16:00'], app(JadwalJasa::class)->jamOperasional());
         $this->get(route('kontak'))->assertOk()->assertSee('mailto:bantuan@example.test');
 
         $this->put(route('admin.pengaturan.simpan'), array_replace($data, ['jam_tutup_jasa' => '09:00']))
             ->assertSessionHasErrors('jam_tutup_jasa');
-        $this->assertSame('16:00', app(\App\Services\JadwalJasa::class)->jamOperasional()['tutup']);
+        $this->assertSame('16:00', app(JadwalJasa::class)->jamOperasional()['tutup']);
     }
 
     private function createAccount(string $name, string $role): Akun

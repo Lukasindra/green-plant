@@ -9,6 +9,7 @@ use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
 use App\Support\PencarianPesanan;
 use App\Support\SkemaCache;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -60,16 +61,16 @@ class PengirimanController extends Controller
         ]);
     }
 
-    public function aksi(Request $request, PesananProduk $pesanan): \Illuminate\Http\RedirectResponse
+    public function aksi(Request $request, PesananProduk $pesanan): RedirectResponse
     {
-        return DB::transaction(function () use ($request, $pesanan): \Illuminate\Http\RedirectResponse {
+        return DB::transaction(function () use ($request, $pesanan): RedirectResponse {
             $segar = PesananProduk::query()->lockForUpdate()->findOrFail($pesanan->getKey());
 
             return $this->ubahPengiriman($request, $segar);
         });
     }
 
-    private function ubahPengiriman(Request $request, PesananProduk $pesanan): \Illuminate\Http\RedirectResponse
+    private function ubahPengiriman(Request $request, PesananProduk $pesanan): RedirectResponse
     {
         $punyaKolomStatus = SkemaCache::adaKolom((new PesananProduk)->getTable(), 'status_pesanan');
         $statusPesanan = $punyaKolomStatus ? ($pesanan->status_pesanan ?? 'diproses') : 'diproses';

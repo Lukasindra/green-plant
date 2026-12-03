@@ -28,12 +28,17 @@ document.querySelectorAll('[data-peran-pengguna]').forEach((peran) => {
 
 document.querySelectorAll('[data-lihat-sandi]').forEach((tombol) => {
     const kolom = document.getElementById(tombol.getAttribute('aria-controls'));
+    if (!(kolom instanceof HTMLInputElement)) return;
     tombol.hidden = false;
     tombol.addEventListener('click', () => {
         const tampil = kolom.type === 'password';
         kolom.type = tampil ? 'text' : 'password';
         tombol.setAttribute('aria-pressed', String(tampil));
-        tombol.textContent = tampil ? 'Sembunyikan' : 'Lihat';
+        if (tombol.querySelector('svg')) {
+            tombol.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password');
+        } else {
+            tombol.textContent = tampil ? 'Sembunyikan' : 'Lihat';
+        }
     });
 });
 

@@ -28,7 +28,7 @@ document.addEventListener('submit', (event) => {
     sedangDikirim.set(formulir, { tombol, isi: Array.from(tombol.childNodes) });
     tombol.setAttribute('aria-disabled', 'true');
     tombol.setAttribute('aria-busy', 'true');
-    tombol.textContent = 'Memproses…';
+    tombol.textContent = formulir.dataset.judulMemproses || 'Memproses…';
 });
 
 window.addEventListener('pageshow', () => {

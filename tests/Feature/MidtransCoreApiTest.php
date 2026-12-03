@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\Akun;
 use App\Models\PesananProduk;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -18,12 +21,12 @@ class MidtransCoreApiTest extends TestCase
         parent::setUp();
 
         config([
-            'services.midtrans.server_key'    => 'SB-Mid-server-test-key',
-            'services.midtrans.client_key'    => 'SB-Mid-client-test-key',
+            'services.midtrans.server_key' => 'SB-Mid-server-test-key',
+            'services.midtrans.client_key' => 'SB-Mid-client-test-key',
             'services.midtrans.is_production' => false,
-            'midtrans.server_key'             => 'SB-Mid-server-test-key',
-            'midtrans.client_key'             => 'SB-Mid-client-test-key',
-            'midtrans.is_production'          => false,
+            'midtrans.server_key' => 'SB-Mid-server-test-key',
+            'midtrans.client_key' => 'SB-Mid-client-test-key',
+            'midtrans.is_production' => false,
         ]);
 
         Schema::create('akun', function (Blueprint $table): void {
@@ -104,19 +107,19 @@ class MidtransCoreApiTest extends TestCase
     {
         [$customerId, $akun] = $this->buatCustomer('Budi Core');
         $produkId = DB::table('produk')->insertGetId([
-            'nama'  => 'Monstera Core',
+            'nama' => 'Monstera Core',
             'harga' => 100000,
-            'stok'  => 5,
+            'stok' => 5,
         ]);
 
         Http::fake([
             'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
-                'status_code'        => '201',
-                'transaction_id'     => 'trx-bca-001',
-                'payment_type'       => 'bank_transfer',
+                'status_code' => '201',
+                'transaction_id' => 'trx-bca-001',
+                'payment_type' => 'bank_transfer',
                 'transaction_status' => 'pending',
-                'va_numbers'         => [['bank' => 'bca', 'va_number' => '12345678901234']],
-                'expiry_time'        => now('Asia/Jakarta')->addHours(24)->format('Y-m-d H:i:s'),
+                'va_numbers' => [['bank' => 'bca', 'va_number' => '12345678901234']],
+                'expiry_time' => now('Asia/Jakarta')->addHours(24)->format('Y-m-d H:i:s'),
             ], 200),
         ]);
 
@@ -126,8 +129,8 @@ class MidtransCoreApiTest extends TestCase
             ->actingAs($akun)
             ->post(route('checkout.store'), [
                 'alamat_pengiriman' => 'Jl. Taman Core No. 1',
-                'payment_provider'  => 'bca',
-                'ringkasan'         => $ringkasan,
+                'payment_provider' => 'bca',
+                'ringkasan' => $ringkasan,
             ]);
 
         $pesanan = PesananProduk::query()->firstOrFail();
@@ -142,28 +145,30 @@ class MidtransCoreApiTest extends TestCase
             ->assertOk()
             ->assertSee('BCA Virtual Account')
             ->assertSee('12345678901234')
+            ->assertSee('Bayar melalui Midtrans Snap')
             ->assertSee('Cek Status Pembayaran');
     }
 
     public function test_checkout_qris_menyimpan_qr_url_dan_tampil_di_halaman_bayar(): void
     {
+        $this->freezeSecond();
         [, $akun] = $this->buatCustomer('Sari QRIS');
         $produkId = DB::table('produk')->insertGetId([
-            'nama'  => 'Sansevieria QRIS',
+            'nama' => 'Sansevieria QRIS',
             'harga' => 60000,
-            'stok'  => 5,
+            'stok' => 5,
         ]);
 
         Http::fake([
             'https://api.sandbox.midtrans.com/v2/charge' => Http::response([
-                'status_code'        => '201',
-                'transaction_id'     => 'trx-qris-001',
-                'payment_type'       => 'qris',
+                'status_code' => '201',
+                'transaction_id' => 'trx-qris-001',
+                'payment_type' => 'qris',
                 'transaction_status' => 'pending',
-                'actions'            => [
+                'actions' => [
                     ['name' => 'generate-qr-code', 'method' => 'GET', 'url' => 'https://api.sandbox.midtrans.com/v2/qris/trx-qris-001/qr-code'],
                 ],
-                'expiry_time'        => now('Asia/Jakarta')->addMinutes(15)->format('Y-m-d H:i:s'),
+                'expiry_time' => now('Asia/Jakarta')->addMinutes(15)->format('Y-m-d H:i:s'),
             ], 200),
         ]);
 
@@ -173,8 +178,8 @@ class MidtransCoreApiTest extends TestCase
             ->actingAs($akun)
             ->post(route('checkout.store'), [
                 'alamat_pengiriman' => 'Jl. QRIS No. 2',
-                'payment_provider'  => 'qris',
-                'ringkasan'         => $ringkasan,
+                'payment_provider' => 'qris',
+                'ringkasan' => $ringkasan,
             ])
             ->assertRedirect();
 
@@ -182,6 +187,7 @@ class MidtransCoreApiTest extends TestCase
 
         $this->assertSame('qris', $pesanan->payment_provider);
         $this->assertSame('https://api.sandbox.midtrans.com/v2/qris/trx-qris-001/qr-code', $pesanan->qr_url);
+        $this->assertSame(now()->addMinutes(15)->toDateTimeString(), $pesanan->getRawOriginal('pembayaran_kedaluwarsa_pada'));
 
         $this->actingAs($akun)
             ->get(route('payment.show', ['tipe' => 'produk', 'pesanan' => $pesanan->id]))
@@ -189,46 +195,177 @@ class MidtransCoreApiTest extends TestCase
             ->assertSee('Scan QRIS')
             ->assertSee('Download QR')
             ->assertSee('https://api.sandbox.midtrans.com/v2/qris/trx-qris-001/qr-code', false);
+
+        $this->travelTo($pesanan->pembayaran_kedaluwarsa_pada->copy()->subSecond());
+        $this->assertFalse($pesanan->pembayaranKedaluwarsa());
+        $this->travel(1)->second();
+        $this->assertTrue($pesanan->pembayaranKedaluwarsa());
+    }
+
+    public function test_bayar_ulang_memakai_va_aktif_dan_hanya_beralih_setelah_pembatalan(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/v2/charge' => Http::response($this->responsVa()),
+            '*/v2/*/status' => Http::response(['transaction_status' => 'pending']),
+            '*/v2/*/cancel' => Http::sequence()
+                ->push(['status_code' => '412'], 412)
+                ->push(['status_code' => '200', 'transaction_status' => 'cancel']),
+        ]);
+
+        $pesanan = $this->checkoutVa();
+        $orderLama = $pesanan->midtrans_order_id;
+        $retry = route('payment.retry', ['tipe' => 'produk', 'pesanan' => $pesanan]);
+
+        $kunci = Cache::lock('pembayaran:pesanan_produk:'.$pesanan->id, 120);
+        $this->assertTrue($kunci->get());
+        try {
+            $this->post($retry, ['payment_provider' => 'snap'])->assertSessionHas('info');
+            Http::assertSentCount(1);
+        } finally {
+            $kunci->release();
+        }
+
+        $this->post($retry, ['payment_provider' => 'bca'])->assertSessionHas('info');
+        $this->assertSame($orderLama, $pesanan->fresh()->midtrans_order_id);
+        $this->assertSame('12345678901234', $pesanan->fresh()->va_number);
+
+        $this->post($retry, ['payment_provider' => 'snap'])->assertSessionHas('error');
+        $this->assertSame($orderLama, $pesanan->fresh()->midtrans_order_id);
+
+        $this->post($retry, ['payment_provider' => 'snap'])->assertSessionHas('status');
+        $pesanan->refresh();
+        $this->assertNotSame($orderLama, $pesanan->midtrans_order_id);
+        $this->assertNotNull($pesanan->snap_token);
+        foreach (['payment_provider', 'va_number', 'qr_url', 'midtrans_response'] as $kolom) {
+            $this->assertNull($pesanan->getAttribute($kolom));
+        }
+        $this->assertDatabaseHas('transaksi_midtrans', ['order_id' => $orderLama, 'status' => 'cancel', 'perlu_tinjau' => false]);
+        $this->assertDatabaseHas('transaksi_midtrans', ['order_id' => $pesanan->midtrans_order_id, 'status' => 'token_dibuat']);
+        $this->assertCount(1, Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/v2/charge')));
+    }
+
+    public function test_bayar_ulang_berhenti_jika_pembayaran_masuk_saat_pembatalan(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/v2/charge' => Http::response($this->responsVa()),
+            '*/v2/*/status' => Http::sequence()
+                ->push(['transaction_status' => 'pending'])
+                ->push(['transaction_status' => 'settlement']),
+            '*/v2/*/cancel' => Http::response(['status_code' => '412'], 412),
+        ]);
+        $pesanan = $this->checkoutVa();
+        $orderLama = $pesanan->midtrans_order_id;
+
+        $this->post(route('payment.retry', ['tipe' => 'produk', 'pesanan' => $pesanan]), ['payment_provider' => 'qris'])
+            ->assertRedirect(route('pesanan.show', $pesanan));
+        $this->assertSame('paid', $pesanan->fresh()->status_pembayaran);
+        $this->assertSame($orderLama, $pesanan->fresh()->midtrans_order_id);
+        $this->assertDatabaseCount('transaksi_midtrans', 1);
+    }
+
+    public function test_waktu_habis_saat_charge_mempertahankan_order_id_sampai_retry(): void
+    {
+        $orderId = [];
+        $statusTersedia = false;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$orderId, &$statusTersedia) {
+            if (str_ends_with($request->url(), '/status')) {
+                if (! $statusTersedia) {
+                    throw new ConnectionException('Connection timed out');
+                }
+
+                return Http::response(['status_code' => '404'], 404);
+            }
+            $orderId[] = $request['transaction_details']['order_id'];
+            if (count($orderId) === 1) {
+                throw new ConnectionException('Connection timed out');
+            }
+
+            return Http::response($this->responsVa());
+        });
+
+        $pesanan = $this->checkoutVa(error: true);
+        $this->assertSame('unpaid', $pesanan->status_pembayaran);
+        $this->assertSame($orderId[0], $pesanan->midtrans_order_id);
+        $this->assertNull($pesanan->va_number);
+
+        $parameter = ['tipe' => 'produk', 'pesanan' => $pesanan];
+        $this->getJson(route('payment.status', $parameter))->assertOk()->assertJsonPath('status', 'tidak_diketahui');
+        $retry = route('payment.retry', $parameter);
+        $this->post($retry, ['payment_provider' => 'bca'])->assertSessionHas('error');
+        $this->assertCount(1, $orderId);
+
+        $statusTersedia = true;
+        $this->post($retry, ['payment_provider' => 'qris'])->assertSessionHas('error');
+        $this->assertCount(1, $orderId);
+        $this->post($retry, ['payment_provider' => 'bca'])->assertSessionHas('status');
+        $this->assertSame([$orderId[0], $orderId[0]], $orderId);
+        $this->assertSame('12345678901234', $pesanan->fresh()->va_number);
+        $this->assertDatabaseCount('transaksi_midtrans', 1);
+    }
+
+    private function checkoutVa(bool $error = false): PesananProduk
+    {
+        [, $akun] = $this->buatCustomer('Pembeli VA');
+        $produkId = DB::table('produk')->insertGetId(['nama' => 'Monstera VA', 'harga' => 100000, 'stok' => 5]);
+        $respons = $this->withSession(['cart' => [$produkId => 1]])->actingAs($akun)
+            ->kirimCheckoutProduk('Jl. Kebun No. 1', ['payment_provider' => 'bca']);
+        $respons->assertRedirect()->assertSessionHas($error ? 'error' : 'status');
+
+        return PesananProduk::query()->firstOrFail();
+    }
+
+    private function responsVa(): array
+    {
+        return [
+            'status_code' => '201',
+            'transaction_id' => 'trx-bca-retry',
+            'payment_type' => 'bank_transfer',
+            'transaction_status' => 'pending',
+            'va_numbers' => [['bank' => 'bca', 'va_number' => '12345678901234']],
+        ];
     }
 
     public function test_webhook_api_midtrans_notification_memverifikasi_signature_dan_melunasi(): void
     {
         [$customerId] = $this->buatCustomer('Dina Webhook');
         $id = DB::table('pesanan_produk')->insertGetId([
-            'kode'              => 'PRD-261201-WH01',
-            'invoice_number'    => 'INV-20261201-WH01',
+            'kode' => 'PRD-261201-WH01',
+            'invoice_number' => 'INV-20261201-WH01',
             'midtrans_order_id' => 'INV-20261201-WH01',
-            'payment_provider'  => 'mandiri',
-            'va_number'         => '70012|991234567890',
-            'customer_id'       => $customerId,
-            'tanggal_pesan'     => now()->toDateString(),
+            'payment_provider' => 'mandiri',
+            'va_number' => '70012|991234567890',
+            'customer_id' => $customerId,
+            'tanggal_pesan' => now()->toDateString(),
             'alamat_pengiriman' => 'Jl. Webhook No. 5',
-            'total_bayar'       => 115000,
-            'ongkir'            => 15000,
+            'total_bayar' => 115000,
+            'ongkir' => 15000,
             'status_pembayaran' => 'unpaid',
-            'status_pesanan'    => 'menunggu_pembayaran',
+            'status_pesanan' => 'menunggu_pembayaran',
         ]);
 
         // Signature salah ditolak (403)
         $this->postJson('/api/midtrans/notification', [
-            'order_id'           => 'INV-20261201-WH01',
-            'status_code'        => '200',
-            'gross_amount'       => '115000.00',
+            'order_id' => 'INV-20261201-WH01',
+            'status_code' => '200',
+            'gross_amount' => '115000.00',
             'transaction_status' => 'settlement',
-            'signature_key'      => 'invalid-signature',
+            'signature_key' => 'invalid-signature',
         ])->assertForbidden();
 
         // Signature benar melunasi pesanan
         $sig = hash('sha512', 'INV-20261201-WH01200115000.00SB-Mid-server-test-key');
         $this->postJson('/api/midtrans/notification', [
-            'order_id'           => 'INV-20261201-WH01',
-            'status_code'        => '200',
-            'gross_amount'       => '115000.00',
+            'order_id' => 'INV-20261201-WH01',
+            'status_code' => '200',
+            'gross_amount' => '115000.00',
             'transaction_status' => 'settlement',
-            'fraud_status'       => 'accept',
-            'transaction_id'     => 'trx-wh-001',
-            'payment_type'       => 'echannel',
-            'signature_key'      => $sig,
+            'fraud_status' => 'accept',
+            'transaction_id' => 'trx-wh-001',
+            'payment_type' => 'echannel',
+            'signature_key' => $sig,
         ])->assertOk();
 
         $this->assertSame('paid', PesananProduk::findOrFail($id)->status_pembayaran);
@@ -250,8 +387,8 @@ class MidtransCoreApiTest extends TestCase
     private function buatCustomer(string $nama): array
     {
         $akun = new Akun([
-            'nama'     => $nama,
-            'email'    => strtolower(str_replace(' ', '.', $nama)) . '.' . uniqid() . '@example.test',
+            'nama' => $nama,
+            'email' => strtolower(str_replace(' ', '.', $nama)).'.'.uniqid().'@example.test',
             'password' => Hash::make('password'),
         ]);
         $akun->role = 'customer';
@@ -259,7 +396,7 @@ class MidtransCoreApiTest extends TestCase
 
         $customerId = DB::table('customer')->insertGetId([
             'akun_id' => $akun->id,
-            'alamat'  => 'Jl. Kebun No. 1',
+            'alamat' => 'Jl. Kebun No. 1',
         ]);
 
         return [$customerId, $akun];

@@ -27,7 +27,7 @@
     }
 
     #sb :focus-visible,
-    footer.bg-brand-900 :focus-visible {
+    footer[data-gelap] :focus-visible {
         outline-color: var(--color-brand-200);
     }
     @media (prefers-reduced-motion: reduce) {

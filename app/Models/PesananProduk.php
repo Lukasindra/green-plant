@@ -13,6 +13,7 @@ class PesananProduk extends Model
     use DibayarViaMidtrans;
 
     protected $table = 'pesanan_produk';
+
     public $timestamps = false;
 
     // Status, total, ongkir, admin, dan kurir TIDAK di fillable: diisi lewat kode server, bukan input user
@@ -28,18 +29,42 @@ class PesananProduk extends Model
     protected function casts(): array
     {
         return [
-            'total_bayar'   => 'integer',
-            'ongkir'        => 'integer',
+            'total_bayar' => 'integer',
+            'ongkir' => 'integer',
             'tanggal_pesan' => 'date',
             'tanggal_bayar' => 'date',
             'tanggal_kirim' => 'date',
+            'pembayaran_kedaluwarsa_pada' => 'datetime',
         ];
     }
 
-    public function customer(): BelongsTo { return $this->belongsTo(Customer::class, 'customer_id'); }
-    public function admin(): BelongsTo { return $this->belongsTo(Karyawan::class, 'admin_id'); }
-    public function kurir(): BelongsTo { return $this->belongsTo(Karyawan::class, 'kurir_id'); }
-    public function detail(): HasMany { return $this->hasMany(DetailPesananProduk::class, 'pesanan_produk_id'); }
-    public function riwayat(): MorphMany { return $this->morphMany(RiwayatPesanan::class, 'pesanan'); }
-    public function reservasi(): HasMany { return $this->hasMany(ReservasiStok::class, 'pesanan_produk_id'); }
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    public function admin(): BelongsTo
+    {
+        return $this->belongsTo(Karyawan::class, 'admin_id');
+    }
+
+    public function kurir(): BelongsTo
+    {
+        return $this->belongsTo(Karyawan::class, 'kurir_id');
+    }
+
+    public function detail(): HasMany
+    {
+        return $this->hasMany(DetailPesananProduk::class, 'pesanan_produk_id');
+    }
+
+    public function riwayat(): MorphMany
+    {
+        return $this->morphMany(RiwayatPesanan::class, 'pesanan');
+    }
+
+    public function reservasi(): HasMany
+    {
+        return $this->hasMany(ReservasiStok::class, 'pesanan_produk_id');
+    }
 }

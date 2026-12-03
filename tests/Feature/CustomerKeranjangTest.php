@@ -74,7 +74,7 @@ class CustomerKeranjangTest extends TestCase
             ->assertSee('Stok tersedia: 2 unit')
             ->assertSee('Stok tersedia: 4 unit');
 
-        $halaman = new \DOMDocument();
+        $halaman = new \DOMDocument;
         $halaman->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($halaman);
 

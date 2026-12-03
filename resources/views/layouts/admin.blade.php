@@ -109,8 +109,8 @@
 
         <main class="min-w-0 flex-1">
             <div class="space-y-6 p-4 sm:p-6 lg:p-8">
-                @if (session('status'))
-                    <p role="status" class="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') }}</p>
+                @if (session('status') || session('info'))
+                    <p role="status" class="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ session('status') ?? session('info') }}</p>
                 @endif
                 @if (session('error'))
                     <p role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</p>

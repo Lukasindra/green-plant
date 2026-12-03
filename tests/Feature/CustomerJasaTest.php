@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Akun;
 use App\Models\Jasa;
 use App\Models\PesananJasa;
+use App\Services\MidtransService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -76,11 +77,11 @@ class CustomerJasaTest extends TestCase
         });
     }
 
-    private function createAccount(string $nama, string $role, string $email = null): Akun
+    private function createAccount(string $nama, string $role, ?string $email = null): Akun
     {
         $akun = new Akun([
-            'nama'     => $nama,
-            'email'    => $email ?? strtolower(str_replace(' ', '.', $nama)) . '@contoh.test',
+            'nama' => $nama,
+            'email' => $email ?? strtolower(str_replace(' ', '.', $nama)).'@contoh.test',
             'password' => 'rahasia123',
         ]);
         $akun->role = $role;
@@ -95,12 +96,12 @@ class CustomerJasaTest extends TestCase
 
     private function buatJasa(array $data = []): Jasa
     {
-        $jasa = new Jasa();
+        $jasa = new Jasa;
         $jasa->kategori_id = null;
-        $jasa->nama        = 'Perawatan Taman Bulanan';
-        $jasa->deskripsi   = 'Pangkas rumpun, pupuk, dan atur ulang tanaman hias.';
-        $jasa->harga       = 150000;
-        $jasa->satuan      = 'sesi';
+        $jasa->nama = 'Perawatan Taman Bulanan';
+        $jasa->deskripsi = 'Pangkas rumpun, pupuk, dan atur ulang tanaman hias.';
+        $jasa->harga = 150000;
+        $jasa->satuan = 'sesi';
         $jasa->forceFill($data)->save();
 
         return $jasa;
@@ -109,10 +110,10 @@ class CustomerJasaTest extends TestCase
     private function buatPesanan(Akun $pemilik, array $data = []): PesananJasa
     {
         $pesanan = new PesananJasa([
-            'kode'              => 'JSA-' . uniqid(),
-            'customer_id'       => $pemilik->customer->id,
-            'tanggal_pesan'     => now()->toDateString(),
-            'alamat_lokasi'     => 'Jl. Kenanga No. 7, Jakarta',
+            'kode' => 'JSA-'.uniqid(),
+            'customer_id' => $pemilik->customer->id,
+            'tanggal_pesan' => now()->toDateString(),
+            'alamat_lokasi' => 'Jl. Kenanga No. 7, Jakarta',
         ]);
         $pesanan->total_bayar = 150000;
         $pesanan->forceFill($data)->save();
@@ -150,14 +151,14 @@ class CustomerJasaTest extends TestCase
     public function test_customer_dapat_memesan_jasa(): void
     {
         $customer = $this->createAccount('Bu Sinta', 'customer');
-        $jasa     = $this->buatJasa();
+        $jasa = $this->buatJasa();
 
         $this->actingAs($customer)
             ->post(route('jasa.pesan', $jasa), [
-                'qty'               => 3,
-                'jadwal'            => '2030-01-05T10:00:00',
-                'alamat_lokasi'     => 'Jl. Melati No. 12, Depok',
-                'catatan'           => 'Pangkas pendek, tanah kering.',
+                'qty' => 3,
+                'jadwal' => '2030-01-05T10:00:00',
+                'alamat_lokasi' => 'Jl. Melati No. 12, Depok',
+                'catatan' => 'Pangkas pendek, tanah kering.',
             ])
             ->assertRedirectContains('pembayaran/');
 
@@ -172,10 +173,10 @@ class CustomerJasaTest extends TestCase
 
         $this->assertDatabaseHas('detail_pesanan_jasa', [
             'pesanan_jasa_id' => $pesanan->id,
-            'jasa_id'         => $jasa->id,
-            'qty'             => 3,
-            'harga'           => 150000,
-            'subtotal'        => 450000,
+            'jasa_id' => $jasa->id,
+            'qty' => 3,
+            'harga' => 150000,
+            'subtotal' => 450000,
         ]);
     }
 
@@ -183,7 +184,7 @@ class CustomerJasaTest extends TestCase
     {
         $this->actingAs($this->createAccount('Bu Sinta', 'customer'))
             ->post(route('jasa.pesan', $this->buatJasa()), [
-                'qty'           => 99,
+                'qty' => 99,
                 'alamat_lokasi' => 'Jl. Melati No. 12, Depok',
             ])
             ->assertSessionHasErrors(['jadwal', 'qty']);
@@ -216,7 +217,7 @@ class CustomerJasaTest extends TestCase
     public function test_customer_melihat_pesanan_jasanya_sendiri(): void
     {
         $customer = $this->createAccount('Bu Sinta', 'customer');
-        $pesanan  = $this->buatPesanan($customer);
+        $pesanan = $this->buatPesanan($customer);
 
         $this->actingAs($customer)
             ->get(route('pesanan-jasa.index'))
@@ -227,13 +228,13 @@ class CustomerJasaTest extends TestCase
     public function test_pemilik_dapat_bayar_ulang_dengan_token_baru(): void
     {
         $customer = $this->createAccount('Bu Sinta', 'customer');
-        $pesanan  = $this->buatPesanan($customer, [
+        $pesanan = $this->buatPesanan($customer, [
             'invoice_number' => 'INV-20261118-TEST',
-            'snap_token'     => 'token-lama',
+            'snap_token' => 'token-lama',
             'status_pembayaran' => 'failed',
         ]);
 
-        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+        $this->partialMock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'expire']);
         });
 
@@ -254,8 +255,8 @@ class CustomerJasaTest extends TestCase
 
     public function test_customer_lain_tidak_bisa_bayar_ulang_pesanan_orang_lain(): void
     {
-        $pemilik  = $this->createAccount('Bu Sinta', 'customer');
-        $pesanan  = $this->buatPesanan($pemilik, ['snap_token' => 'token-lama']);
+        $pemilik = $this->createAccount('Bu Sinta', 'customer');
+        $pesanan = $this->buatPesanan($pemilik, ['snap_token' => 'token-lama']);
         $penyusup = $this->createAccount('Bu Lain', 'customer', 'bu.lain@contoh.test');
 
         $this->actingAs($penyusup)
@@ -270,9 +271,9 @@ class CustomerJasaTest extends TestCase
     public function test_pembayaran_sukses_menandai_pesanan_jasa_lunas(): void
     {
         $customer = $this->createAccount('Bu Sinta', 'customer');
-        $pesanan  = $this->buatPesanan($customer, [
+        $pesanan = $this->buatPesanan($customer, [
             'invoice_number' => 'INV-20261118-SOKS',
-            'snap_token'     => 'snap-token-test-abc',
+            'snap_token' => 'snap-token-test-abc',
             'status_pesanan' => 'menunggu_pembayaran',
         ]);
 
@@ -288,8 +289,8 @@ class CustomerJasaTest extends TestCase
 
     public function test_halaman_pembayaran_hanya_untuk_pemilik_pesanan(): void
     {
-        $pemilik  = $this->createAccount('Bu Sinta', 'customer');
-        $pesanan  = $this->buatPesanan($pemilik, ['snap_token' => 'token-abc']);
+        $pemilik = $this->createAccount('Bu Sinta', 'customer');
+        $pesanan = $this->buatPesanan($pemilik, ['snap_token' => 'token-abc']);
         $penyusup = $this->createAccount('Bu Lain', 'customer', 'bu.lain@contoh.test');
 
         $this->actingAs($penyusup)

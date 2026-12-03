@@ -25,9 +25,7 @@ $snapUrl = config('midtrans.is_production')
 : 'https://app.sandbox.midtrans.com/snap/snap.js';
 $parameter = ['tipe' => $tipe, 'pesanan' => $pesanan->id];
 $detail = route($tipe === 'jasa' ? 'pesanan-jasa.show' : 'pesanan.show', $pesanan);
-$batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
-? \Illuminate\Support\Carbon::parse($pesanan->pembayaran_kedaluwarsa_pada)->setTimezone('Asia/Jakarta')
-: null;
+$batasBayar = \App\Support\Waktu::wib($pesanan->pembayaran_kedaluwarsa_pada);
 @endphp
 
 @if ($tipe === 'produk')
@@ -211,7 +209,7 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
                 </summary>
                 <form method="POST" action="{{ route('payment.retry', $parameter) }}" class="space-y-4 border-t border-gray-100 py-4">
                     @csrf
-                    <x-pilih-metode-bayar :terpilih="$provider" />
+                    <x-pilih-metode-bayar :terpilih="$provider" :izinkan-snap="true" />
                     <x-button class="w-full sm:w-auto">Buat Instruksi Pembayaran</x-button>
                 </form>
             </details>

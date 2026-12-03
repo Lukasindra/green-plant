@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\PesananMail;
 use App\Models\Akun;
 use App\Models\Jasa;
 use App\Models\PesananProduk;
@@ -10,6 +11,7 @@ use App\Services\MidtransService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class KeandalanOperasionalTest extends TestCase
@@ -46,6 +48,16 @@ class KeandalanOperasionalTest extends TestCase
         $this->post(route('pesanan.batalkan', $pesanan))->assertSessionHas('status');
         $this->assertDatabaseHas('pesanan_produk', ['id' => $pesanan->id, 'status_pesanan' => 'dibatalkan']);
         $this->assertDatabaseCount('reservasi_stok', 0);
+    }
+
+    public function test_email_checkout_masuk_antrean_database(): void
+    {
+        config(['queue.default' => 'database']);
+        $this->checkoutProduk();
+
+        $this->assertDatabaseCount('jobs', 1);
+        $payload = json_decode(DB::table('jobs')->sole()->payload, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(PesananMail::class, $payload['displayName']);
     }
 
     public function test_late_payment_is_flagged_and_refund_clears_review_without_decrementing_stock(): void
@@ -290,7 +302,7 @@ class KeandalanOperasionalTest extends TestCase
         return [$pelanggan, PesananProduk::firstOrFail(), $produk];
     }
 
-    private function notifikasi(PesananProduk $pesanan, string $status): \Illuminate\Testing\TestResponse
+    private function notifikasi(PesananProduk $pesanan, string $status): TestResponse
     {
         $orderId = $pesanan->midtrans_order_id;
         $gross = $pesanan->total_bayar.'.00';

@@ -1,7 +1,10 @@
-@props(['terpilih' => null, 'nama' => 'payment_provider'])
+@props(['terpilih' => null, 'nama' => 'payment_provider', 'izinkanSnap' => false])
 @php
     $metode = \App\Services\MidtransCoreService::daftarMetode();
-    $aktif  = old($nama, $terpilih ?: 'bca');
+    $aktif  = old($nama, $terpilih ?: ($izinkanSnap ? 'snap' : 'bca'));
+    if ($izinkanSnap) {
+        $metode['snap'] = ['grup' => 'instan', 'kode' => 'SNAP', 'nama' => 'Bayar melalui Midtrans Snap', 'keterangan' => 'Pilih metode di jendela pembayaran Midtrans.'];
+    }
     $va     = array_filter($metode, fn (array $m) => $m['grup'] === 'va');
     $instan = array_filter($metode, fn (array $m) => $m['grup'] === 'instan');
 @endphp

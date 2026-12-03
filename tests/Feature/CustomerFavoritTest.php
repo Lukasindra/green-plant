@@ -7,6 +7,7 @@ use App\Models\Produk;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class CustomerFavoritTest extends TestCase
@@ -191,8 +192,8 @@ class CustomerFavoritTest extends TestCase
             $table->string('alamat')->nullable();
         });
         $produk = $this->createProduct();
-        $asal = '/produk?q=Monstera#produk-' . $produk->id;
-        $tautan = \Illuminate\Support\Facades\URL::temporarySignedRoute('login', now()->addMinutes(30), ['kembali' => $asal]);
+        $asal = '/produk?q=Monstera#produk-'.$produk->id;
+        $tautan = URL::temporarySignedRoute('login', now()->addMinutes(30), ['kembali' => $asal]);
         $this->get('/produk?q=Monstera')->assertOk()->assertSee($tautan);
         $this->get($tautan)->assertOk()->assertSessionHas('favorit.kembali', $asal);
         $this->withCookie(config('session.cookie'), session()->getId());

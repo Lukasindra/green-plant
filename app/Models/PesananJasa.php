@@ -13,6 +13,7 @@ class PesananJasa extends Model
     use DibayarViaMidtrans;
 
     protected $table = 'pesanan_jasa';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -28,16 +29,32 @@ class PesananJasa extends Model
     protected function casts(): array
     {
         return [
-            'total_bayar'       => 'integer',
-            'tanggal_pesan'     => 'date',
-            'tanggal_bayar'     => 'date',
+            'total_bayar' => 'integer',
+            'tanggal_pesan' => 'date',
+            'tanggal_bayar' => 'date',
             'jadwal_pengerjaan' => 'datetime',
-            'tanggal_selesai'   => 'datetime',
+            'tanggal_selesai' => 'datetime',
+            'pembayaran_kedaluwarsa_pada' => 'datetime',
         ];
     }
 
-    public function customer(): BelongsTo { return $this->belongsTo(Customer::class, 'customer_id'); }
-    public function admin(): BelongsTo { return $this->belongsTo(Karyawan::class, 'admin_id'); }
-    public function detail(): HasMany { return $this->hasMany(DetailPesananJasa::class, 'pesanan_jasa_id'); }
-    public function riwayat(): MorphMany { return $this->morphMany(RiwayatPesanan::class, 'pesanan'); }
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
+    }
+
+    public function admin(): BelongsTo
+    {
+        return $this->belongsTo(Karyawan::class, 'admin_id');
+    }
+
+    public function detail(): HasMany
+    {
+        return $this->hasMany(DetailPesananJasa::class, 'pesanan_jasa_id');
+    }
+
+    public function riwayat(): MorphMany
+    {
+        return $this->morphMany(RiwayatPesanan::class, 'pesanan');
+    }
 }

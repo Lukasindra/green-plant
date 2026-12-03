@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Akun;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +15,7 @@ class AdminPesananJasaStatusTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-18 08:00:00', 'Asia/Jakarta'));
+        $this->travelTo(Carbon::parse('2026-11-18 08:00:00', 'Asia/Jakarta'));
 
         Schema::create('akun', function (Blueprint $table): void {
             $table->id();
@@ -108,7 +109,7 @@ class AdminPesananJasaStatusTest extends TestCase
 
         $this->assertDatabaseHas('pesanan_jasa', ['id' => $id, 'status_pesanan' => 'dijadwalkan']);
         $this->assertStringStartsWith(
-            '2026-11-20 09:30',
+            '2026-11-20 02:30',
             (string) DB::table('pesanan_jasa')->where('id', $id)->value('jadwal_pengerjaan')
         );
     }
@@ -121,12 +122,12 @@ class AdminPesananJasaStatusTest extends TestCase
         $id = $this->buatPesananJasa($customer, 'PSN-J-101', 120000, [
             'status_pembayaran' => 'paid',
             'status_pesanan' => 'dijadwalkan',
-            'jadwal_pengerjaan' => $tanggal . ' 09:00:00',
+            'jadwal_pengerjaan' => $tanggal.' 02:00:00',
         ]);
         $lain = $this->buatPesananJasa($customer, 'PSN-J-102', 120000, [
             'status_pembayaran' => 'paid',
             'status_pesanan' => 'dijadwalkan',
-            'jadwal_pengerjaan' => $tanggal . ' 11:00:00',
+            'jadwal_pengerjaan' => $tanggal.' 04:00:00',
         ]);
         DB::table('detail_pesanan_jasa')->insert([
             ['pesanan_jasa_id' => $id, 'jasa_id' => 1],
@@ -135,8 +136,8 @@ class AdminPesananJasaStatusTest extends TestCase
 
         $this->actingAs($admin)->getJson(route('admin.pesanan.jasa.slot', ['pesanan' => $id, 'tanggal' => $tanggal]))
             ->assertOk()
-            ->assertJsonPath('jam', fn (array $jam): bool => in_array($tanggal . 'T09:00', $jam, true)
-                && ! in_array($tanggal . 'T11:00', $jam, true));
+            ->assertJsonPath('jam', fn (array $jam): bool => in_array($tanggal.'T09:00', $jam, true)
+                && ! in_array($tanggal.'T11:00', $jam, true));
     }
 
     public function test_scheduling_without_a_new_date_keeps_the_customers_schedule(): void
@@ -145,7 +146,7 @@ class AdminPesananJasaStatusTest extends TestCase
         [$customer] = $this->buatCustomer('Indra Wijaya');
         $id = $this->buatPesananJasa($customer, 'PSN-J-101', 90000, [
             'status_pembayaran' => 'paid',
-            'jadwal_pengerjaan' => '2026-11-18 08:00:00',
+            'jadwal_pengerjaan' => '2026-11-18 01:00:00',
         ]);
 
         $this->actingAs($admin)
@@ -154,7 +155,7 @@ class AdminPesananJasaStatusTest extends TestCase
 
         $this->assertDatabaseHas('pesanan_jasa', ['id' => $id, 'status_pesanan' => 'dijadwalkan']);
         $this->assertStringStartsWith(
-            '2026-11-18 08:00',
+            '2026-11-18 01:00',
             (string) DB::table('pesanan_jasa')->where('id', $id)->value('jadwal_pengerjaan')
         );
     }

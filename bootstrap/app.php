@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\PastikanPeran;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,13 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'role' => \App\Http\Middleware\PastikanPeran::class,
+            'role' => PastikanPeran::class,
         ]);
 
         // Webhook Midtrans dipanggil server, bukan browser: tidak ada token CSRF.
         $middleware->validateCsrfTokens(except: [
             'midtrans/notifikasi',
-            'api/midtrans/notification',
+            'api/midtrans/notification', // Alias lama.
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

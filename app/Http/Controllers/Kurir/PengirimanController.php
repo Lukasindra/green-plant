@@ -33,7 +33,7 @@ class PengirimanController extends Controller
 
         return view('kurir.index', [
             'pesanan' => $pesanan,
-            'status'  => $status,
+            'status' => $status,
         ]);
     }
 

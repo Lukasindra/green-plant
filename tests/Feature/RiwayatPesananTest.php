@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\PesananMail;
 use App\Models\Akun;
 use App\Models\PesananProduk;
+use App\Services\MidtransService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -98,7 +99,7 @@ class RiwayatPesananTest extends TestCase
             'aktor_id' => $akun->id,
         ]);
 
-        Mail::assertSent(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'dibuat');
+        Mail::assertQueued(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'dibuat');
     }
 
     public function test_order_page_shows_the_history_timeline(): void
@@ -143,7 +144,7 @@ class RiwayatPesananTest extends TestCase
             'status' => 'lunas',
         ]);
 
-        Mail::assertSent(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'lunas');
+        Mail::assertQueued(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'lunas');
     }
 
     public function test_admin_must_confirm_replenished_stock_before_shipping_a_paid_order(): void
@@ -193,7 +194,7 @@ class RiwayatPesananTest extends TestCase
 
         $pesanan = PesananProduk::query()->firstOrFail();
 
-        $this->partialMock(\App\Services\MidtransService::class, function ($mock): void {
+        $this->partialMock(MidtransService::class, function ($mock): void {
             $mock->shouldReceive('status')->once()->andReturn(['transaction_status' => 'belum_ada']);
             $mock->shouldReceive('batalkanSesiSnap')->once()->andReturnTrue();
         });
@@ -208,7 +209,7 @@ class RiwayatPesananTest extends TestCase
             'status' => 'dibatalkan',
         ]);
 
-        Mail::assertSent(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'dibatalkan');
+        Mail::assertQueued(PesananMail::class, fn (PesananMail $mail): bool => $mail->jenis === 'dibatalkan');
     }
 
     private function buatCustomer(string $nama): array

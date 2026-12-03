@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use Carbon\CarbonInterface;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
@@ -25,40 +27,40 @@ class MidtransCoreService
     {
         return [
             'bca' => [
-                'nama'       => 'BCA Virtual Account',
-                'grup'       => 'va',
+                'nama' => 'BCA Virtual Account',
+                'grup' => 'va',
                 'keterangan' => 'Transfer lewat m-BCA, KlikBCA, atau ATM BCA',
-                'kode'       => 'BCA',
+                'kode' => 'BCA',
             ],
             'mandiri' => [
-                'nama'       => 'Mandiri Virtual Account',
-                'grup'       => 'va',
+                'nama' => 'Mandiri Virtual Account',
+                'grup' => 'va',
                 'keterangan' => 'Bayar lewat Livin\' by Mandiri, Mandiri Online, atau ATM Mandiri',
-                'kode'       => 'MDR',
+                'kode' => 'MDR',
             ],
             'bni' => [
-                'nama'       => 'BNI Virtual Account',
-                'grup'       => 'va',
+                'nama' => 'BNI Virtual Account',
+                'grup' => 'va',
                 'keterangan' => 'Transfer lewat BNI Mobile Banking, Internet Banking, atau ATM BNI',
-                'kode'       => 'BNI',
+                'kode' => 'BNI',
             ],
             'bri' => [
-                'nama'       => 'BRI Virtual Account',
-                'grup'       => 'va',
+                'nama' => 'BRI Virtual Account',
+                'grup' => 'va',
                 'keterangan' => 'Transfer lewat BRImo, Internet Banking BRI, atau ATM BRI',
-                'kode'       => 'BRI',
+                'kode' => 'BRI',
             ],
             'permata' => [
-                'nama'       => 'Permata Virtual Account',
-                'grup'       => 'va',
+                'nama' => 'Permata Virtual Account',
+                'grup' => 'va',
                 'keterangan' => 'Transfer lewat PermataMobile X, PermataNet, atau ATM Permata',
-                'kode'       => 'PMT',
+                'kode' => 'PMT',
             ],
             'qris' => [
-                'nama'       => 'QRIS',
-                'grup'       => 'instan',
+                'nama' => 'QRIS',
+                'grup' => 'instan',
                 'keterangan' => 'Scan dengan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking',
-                'kode'       => 'QRIS',
+                'kode' => 'QRIS',
             ],
         ];
     }
@@ -120,32 +122,35 @@ class MidtransCoreService
         }
 
         $serverKey = $this->serverKey();
-        $payload   = $this->susunPayload($orderId, $grossAmount, $provider, $itemDetails, $pelanggan, $kedaluwarsaPada);
-        $headers   = [
-            'Authorization' => 'Basic ' . base64_encode($serverKey . ':'),
-            'Accept'        => 'application/json',
-            'Content-Type'  => 'application/json',
+        $payload = $this->susunPayload($orderId, $grossAmount, $provider, $itemDetails, $pelanggan, $kedaluwarsaPada);
+        $headers = [
+            'Authorization' => 'Basic '.base64_encode($serverKey.':'),
+            'Accept' => 'application/json',
+            'Content-Type' => 'application/json',
         ];
 
         if (filled(config('midtrans.notification_url'))) {
             $headers['X-Override-Notification'] = (string) config('midtrans.notification_url');
         }
 
-        $response = Http::withHeaders($headers)
-            ->timeout(20)
-            ->post($this->baseUrl() . '/v2/charge', $payload);
+        try {
+            $response = Http::withHeaders($headers)->connectTimeout(5)->timeout(20)
+                ->post($this->baseUrl().'/v2/charge', $payload);
+        } catch (ConnectionException $e) {
+            throw new \RuntimeException('Midtrans tidak dapat dihubungi. Silakan coba lagi.', 0, $e);
+        }
 
         $body = $response->json();
 
         if (! is_array($body)) {
-            throw new \RuntimeException('Midtrans Core API mengembalikan respons tidak valid (HTTP ' . $response->status() . ').');
+            throw new \RuntimeException('Midtrans Core API mengembalikan respons tidak valid (HTTP '.$response->status().').');
         }
 
         $statusCode = (string) ($body['status_code'] ?? '');
         if (! $response->successful() || ! in_array($statusCode, ['200', '201'], true)) {
-            $pesan = $body['status_message'] ?? ('HTTP ' . $response->status());
+            $pesan = $body['status_message'] ?? ('HTTP '.$response->status());
 
-            throw new \RuntimeException('Midtrans menolak transaksi: ' . $pesan);
+            throw new \RuntimeException('Midtrans menolak transaksi: '.$pesan);
         }
 
         return $this->parseResponse($provider, $body);
@@ -158,23 +163,39 @@ class MidtransCoreService
      */
     public function status(string $orderId): array
     {
-        $serverKey = $this->serverKey();
+        try {
+            $response = $this->klien()->get($this->baseUrl().'/v2/'.rawurlencode($orderId).'/status');
+        } catch (ConnectionException $e) {
+            throw new \RuntimeException('Midtrans tidak dapat dihubungi. Silakan coba lagi.', 0, $e);
+        }
 
-        $response = Http::withHeaders([
-            'Authorization' => 'Basic ' . base64_encode($serverKey . ':'),
-            'Accept'        => 'application/json',
-        ])->timeout(15)->get($this->baseUrl() . '/v2/' . urlencode($orderId) . '/status');
-
-        if ($response->status() === 404) {
+        if ($response->status() === 404 || (string) $response->json('status_code') === '404') {
             return ['order_id' => $orderId, 'transaction_status' => 'belum_ada'];
         }
 
         $body = $response->json();
         if (! $response->successful() || ! is_array($body)) {
-            throw new \RuntimeException('Gagal memeriksa status Midtrans (HTTP ' . $response->status() . ').');
+            throw new \RuntimeException('Gagal memeriksa status Midtrans (HTTP '.$response->status().').');
         }
 
         return $body;
+    }
+
+    public function batalkan(string $orderId): bool
+    {
+        try {
+            $respons = $this->klien()->post($this->baseUrl().'/v2/'.rawurlencode($orderId).'/cancel');
+        } catch (ConnectionException) {
+            return false;
+        }
+
+        return $respons->successful() && (string) $respons->json('status_code') === '200'
+            && $respons->json('transaction_status') === 'cancel';
+    }
+
+    private function klien(): PendingRequest
+    {
+        return Http::withBasicAuth($this->serverKey(), '')->asJson()->acceptJson()->connectTimeout(5)->timeout(15);
     }
 
     /** Validasi signature webhook: sha512(order_id + status_code + gross_amount + server_key). */
@@ -191,7 +212,7 @@ class MidtransCoreService
             return false;
         }
 
-        $dasar = $payload['order_id'] . $payload['status_code'] . $payload['gross_amount'] . $serverKey;
+        $dasar = $payload['order_id'].$payload['status_code'].$payload['gross_amount'].$serverKey;
 
         return hash_equals(hash('sha512', $dasar), $signature);
     }
@@ -314,32 +335,32 @@ class MidtransCoreService
     ): array {
         $payload = [
             'transaction_details' => [
-                'order_id'     => $orderId,
+                'order_id' => $orderId,
                 'gross_amount' => $grossAmount,
             ],
             'item_details' => $this->itemAman($itemDetails, $grossAmount),
             'customer_details' => [
                 'first_name' => $pelanggan['nama'] ?? 'Customer',
-                'email'      => $pelanggan['email'] ?? null,
-                'phone'      => $pelanggan['no_hp'] ?? null,
+                'email' => $pelanggan['email'] ?? null,
+                'phone' => $pelanggan['no_hp'] ?? null,
             ],
             'custom_expiry' => $this->susunExpiry($kedaluwarsaPada),
         ];
 
         if (in_array($provider, ['bca', 'bni', 'bri'], true)) {
-            $payload['payment_type']  = 'bank_transfer';
+            $payload['payment_type'] = 'bank_transfer';
             $payload['bank_transfer'] = ['bank' => $provider];
         } elseif ($provider === 'permata') {
             $payload['payment_type'] = 'permata';
         } elseif ($provider === 'mandiri') {
             $payload['payment_type'] = 'echannel';
-            $payload['echannel']     = [
+            $payload['echannel'] = [
                 'bill_info1' => 'Payment:',
                 'bill_info2' => 'Green Plant Order',
             ];
         } elseif ($provider === 'qris') {
             $payload['payment_type'] = 'qris';
-            $payload['qris']         = ['acquirer' => 'gopay'];
+            $payload['qris'] = ['acquirer' => 'gopay'];
         }
 
         return $payload;
@@ -351,16 +372,16 @@ class MidtransCoreService
         if (! filled($kedaluwarsaPada)) {
             return [
                 'expiry_duration' => max(1, (int) config('midtrans.kedaluwarsa_jam', 24)),
-                'unit'            => 'hour',
+                'unit' => 'hour',
             ];
         }
 
-        $target    = $kedaluwarsaPada instanceof CarbonInterface ? $kedaluwarsaPada : Carbon::parse((string) $kedaluwarsaPada);
+        $target = $kedaluwarsaPada instanceof CarbonInterface ? $kedaluwarsaPada : Carbon::parse((string) $kedaluwarsaPada);
         $sisaMenit = max(1, (int) ceil(now()->diffInSeconds($target, false) / 60));
 
         return [
             'expiry_duration' => $sisaMenit,
-            'unit'            => 'minute',
+            'unit' => 'minute',
         ];
     }
 
@@ -374,10 +395,10 @@ class MidtransCoreService
 
         if ($itemDetails === [] || $jumlah !== $grossAmount) {
             return [[
-                'id'       => 'total',
-                'price'    => $grossAmount,
+                'id' => 'total',
+                'price' => $grossAmount,
                 'quantity' => 1,
-                'name'     => 'Total pesanan',
+                'name' => 'Total pesanan',
             ]];
         }
 
@@ -399,13 +420,13 @@ class MidtransCoreService
     private function parseResponse(string $provider, array $body): array
     {
         $paymentType = (string) ($body['payment_type'] ?? ($provider === 'mandiri' ? 'echannel' : ($provider === 'qris' ? 'qris' : 'bank_transfer')));
-        $vaNumber    = null;
-        $qrUrl       = null;
+        $vaNumber = null;
+        $qrUrl = null;
 
         if ($provider === 'mandiri') {
             $billerCode = (string) ($body['biller_code'] ?? self::MANDIRI_BILLER_CODE);
-            $billKey    = (string) ($body['bill_key'] ?? '');
-            $vaNumber   = $billKey !== '' ? ($billerCode . '|' . $billKey) : null;
+            $billKey = (string) ($body['bill_key'] ?? '');
+            $vaNumber = $billKey !== '' ? ($billerCode.'|'.$billKey) : null;
         } elseif ($provider === 'permata') {
             $vaNumber = isset($body['permata_va_number']) ? (string) $body['permata_va_number'] : null;
         } elseif (in_array($provider, ['bca', 'bni', 'bri'], true)) {
@@ -422,20 +443,20 @@ class MidtransCoreService
         $expiryTime = null;
         if (! empty($body['expiry_time'])) {
             try {
-                $expiryTime = Carbon::parse((string) $body['expiry_time'], 'Asia/Jakarta');
+                $expiryTime = Carbon::parse((string) $body['expiry_time'], 'Asia/Jakarta')->utc();
             } catch (\Throwable) {
                 $expiryTime = null;
             }
         }
 
         return [
-            'payment_type'     => $paymentType,
+            'payment_type' => $paymentType,
             'payment_provider' => $provider,
-            'transaction_id'   => isset($body['transaction_id']) ? (string) $body['transaction_id'] : null,
-            'va_number'        => $vaNumber,
-            'qr_url'           => $qrUrl,
-            'expiry_time'      => $expiryTime,
-            'raw'              => $body,
+            'transaction_id' => isset($body['transaction_id']) ? (string) $body['transaction_id'] : null,
+            'va_number' => $vaNumber,
+            'qr_url' => $qrUrl,
+            'expiry_time' => $expiryTime,
+            'raw' => $body,
         ];
     }
 }

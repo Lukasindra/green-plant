@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Midtrans\Config;
@@ -19,11 +20,11 @@ class MidtransService
     /** Isi konfigurasi statis SDK dari config/midtrans.php (dipanggil sebelum tiap request Snap). */
     public function konfigurasi(): void
     {
-        Config::$serverKey    = config('midtrans.server_key');
-        Config::$clientKey    = config('midtrans.client_key');
+        Config::$serverKey = config('midtrans.server_key');
+        Config::$clientKey = config('midtrans.client_key');
         Config::$isProduction = config('midtrans.is_production', false);
-        Config::$isSanitized  = config('midtrans.is_sanitized', true);
-        Config::$is3ds        = config('midtrans.is_3ds', true);
+        Config::$isSanitized = config('midtrans.is_sanitized', true);
+        Config::$is3ds = config('midtrans.is_3ds', true);
 
         Config::$curlOptions = [CURLOPT_HTTPHEADER => [], CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15];
         Config::$overrideNotifUrl = config('midtrans.notification_url');
@@ -32,10 +33,10 @@ class MidtransService
     /**
      * Minta Snap token.
      *
-     * @param string $orderId     ID transaksi yang dikirim ke Midtrans (invoice_number, atau invoice_number.'-'.time() saat bayar ulang)
-     * @param int    $totalBayar  Gross amount dalam rupiah (tanpa desimal)
-     * @param array  $itemDetails [['id','price','quantity','name'], ...]
-     * @param array  $pelanggan   ['nama'=>..., 'email'=>..., 'no_hp'=>...]
+     * @param  string  $orderId  ID transaksi yang dikirim ke Midtrans (invoice_number, atau invoice_number.'-'.time() saat bayar ulang)
+     * @param  int  $totalBayar  Gross amount dalam rupiah (tanpa desimal)
+     * @param  array  $itemDetails  [['id','price','quantity','name'], ...]
+     * @param  array  $pelanggan  ['nama'=>..., 'email'=>..., 'no_hp'=>...]
      *
      * @throws \RuntimeException bila kredensial belum diisi atau Midtrans menolak request
      */
@@ -43,7 +44,7 @@ class MidtransService
     {
         // Lingkungan test tidak boleh memanggil jaringan: token palsu cukup untuk alur aplikasi.
         if (app()->runningUnitTests()) {
-            return 'snap-token-test-' . md5($orderId);
+            return 'snap-token-test-'.md5($orderId);
         }
 
         if (! config('midtrans.server_key') || ! config('midtrans.client_key')) {
@@ -52,7 +53,7 @@ class MidtransService
 
         $this->konfigurasi();
 
-        $batas = $batasPembayaran ? \Illuminate\Support\Carbon::parse($batasPembayaran) : null;
+        $batas = $batasPembayaran ? Carbon::parse($batasPembayaran) : null;
         $mulai = now();
         $durasi = $batas ? (int) floor($mulai->diffInMinutes($batas, false)) : (int) config('midtrans.kedaluwarsa_jam', 24) * 60;
         if ($durasi < 5) {
@@ -61,14 +62,14 @@ class MidtransService
 
         $params = [
             'transaction_details' => [
-                'order_id'     => $orderId,
+                'order_id' => $orderId,
                 'gross_amount' => $totalBayar,
             ],
-            'item_details'       => $this->itemAman($itemDetails, $totalBayar),
-            'customer_details'   => [
+            'item_details' => $this->itemAman($itemDetails, $totalBayar),
+            'customer_details' => [
                 'first_name' => $pelanggan['nama'] ?? 'Customer',
-                'email'      => $pelanggan['email'] ?? null,
-                'phone'      => $pelanggan['no_hp'] ?? null,
+                'email' => $pelanggan['email'] ?? null,
+                'phone' => $pelanggan['no_hp'] ?? null,
             ],
             'expiry' => [
                 'start_time' => $mulai->setTimezone('Asia/Jakarta')->format('Y-m-d H:i:s O'),
@@ -84,7 +85,7 @@ class MidtransService
         try {
             return Snap::getSnapToken($params);
         } catch (\Throwable $e) {
-            throw new \RuntimeException('Midtrans menolak permintaan token: ' . $e->getMessage(), 0, $e);
+            throw new \RuntimeException('Midtrans menolak permintaan token: '.$e->getMessage(), 0, $e);
         }
     }
 
@@ -102,10 +103,10 @@ class MidtransService
 
         if (empty($itemDetails) || $jumlah !== $totalBayar) {
             return [[
-                'id'       => 'total',
-                'price'    => $totalBayar,
+                'id' => 'total',
+                'price' => $totalBayar,
                 'quantity' => 1,
-                'name'     => 'Total pesanan',
+                'name' => 'Total pesanan',
             ]];
         }
 
@@ -115,7 +116,7 @@ class MidtransService
     /**
      * Item details wajib dijumlah sama dengan gross_amount, jadi ongkir ikut jadi baris item.
      *
-     * @param iterable $baris [['id'=>.., 'nama'=>.., 'harga'=>.., 'qty'=>..], ...]
+     * @param  iterable  $baris  [['id'=>.., 'nama'=>.., 'harga'=>.., 'qty'=>..], ...]
      */
     public static function itemDetails(iterable $baris, int $ongkir = 0): array
     {
@@ -123,19 +124,19 @@ class MidtransService
 
         foreach ($baris as $b) {
             $item[] = [
-                'id'       => (string) $b['id'],
-                'price'    => (int) $b['harga'],
+                'id' => (string) $b['id'],
+                'price' => (int) $b['harga'],
                 'quantity' => (int) $b['qty'],
-                'name'     => Str::limit(trim((string) $b['nama']), 50, '...'),
+                'name' => Str::limit(trim((string) $b['nama']), 50, '...'),
             ];
         }
 
         if ($ongkir > 0) {
             $item[] = [
-                'id'       => 'ongkir',
-                'price'    => $ongkir,
+                'id' => 'ongkir',
+                'price' => $ongkir,
                 'quantity' => 1,
-                'name'     => 'Ongkos kirim',
+                'name' => 'Ongkos kirim',
             ];
         }
 
@@ -154,10 +155,10 @@ class MidtransService
         // Lingkungan test tidak memanggil jaringan; anggap transaksi berhasil.
         if (app()->runningUnitTests()) {
             return [
-                'status_code'        => '200',
-                'order_id'           => $orderId,
+                'status_code' => '200',
+                'order_id' => $orderId,
                 'transaction_status' => 'settlement',
-                'fraud_status'       => 'accept',
+                'fraud_status' => 'accept',
             ];
         }
 
@@ -175,7 +176,7 @@ class MidtransService
                 return ['order_id' => $orderId, 'transaction_status' => 'belum_ada'];
             }
 
-            throw new \RuntimeException('Gagal memeriksa status transaksi ke Midtrans: ' . $e->getMessage(), 0, $e);
+            throw new \RuntimeException('Gagal memeriksa status transaksi ke Midtrans: '.$e->getMessage(), 0, $e);
         }
     }
 
@@ -245,7 +246,7 @@ class MidtransService
             return false;
         }
 
-        $dasar = $payload['order_id'] . $payload['status_code'] . $payload['gross_amount'] . $serverKey;
+        $dasar = $payload['order_id'].$payload['status_code'].$payload['gross_amount'].$serverKey;
 
         return hash_equals(hash('sha512', $dasar), $signature);
     }

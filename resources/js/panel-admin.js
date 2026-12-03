@@ -98,13 +98,14 @@ function pasangPanelAdmin(panel) {
             event.preventDefault();
             tutupMobile();
         } else if (event.key === 'Tab') {
-            const fokus = Array.from(panel.querySelectorAll('a[href], button:not([disabled])'));
+            const fokus = Array.from(panel.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'))
+                .filter((item) => item.tabIndex >= 0 && !item.matches(':disabled') && item.getClientRects().length > 0);
             const awal = fokus[0];
             const akhir = fokus.at(-1);
             const asal = document.activeElement;
-            if ((event.shiftKey && asal === awal) || (!event.shiftKey && asal === akhir)) {
+            if (!awal || !panel.contains(asal) || (event.shiftKey && asal === awal) || (!event.shiftKey && asal === akhir)) {
                 event.preventDefault();
-                (event.shiftKey ? akhir : awal).focus();
+                (event.shiftKey ? akhir : awal)?.focus();
             }
         }
     });

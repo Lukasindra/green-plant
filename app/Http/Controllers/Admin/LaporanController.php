@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -71,7 +73,7 @@ class LaporanController extends Controller
         ]);
     }
 
-    private function rekap(string $model, string $mode, string $awal, string $akhir): \Illuminate\Support\Collection
+    private function rekap(string $model, string $mode, string $awal, string $akhir): Collection
     {
         $query = $model::query();
         $tabel = $query->getModel()->getTable();
@@ -98,7 +100,7 @@ class LaporanController extends Controller
         }
 
         try {
-            $d = \Carbon\Carbon::createFromFormat('Y-m-d', $tanggal);
+            $d = Carbon::createFromFormat('Y-m-d', $tanggal);
         } catch (\Throwable) {
             return null;
         }

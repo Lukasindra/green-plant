@@ -49,7 +49,7 @@ class FotoKatalog
     private static function fileTampilTersedia(string $path): bool
     {
         $atribut = request()->attributes;
-        $kunci = self::class . '.file.' . $path;
+        $kunci = self::class.'.file.'.$path;
         if (! $atribut->has($kunci)) {
             $atribut->set($kunci, File::isFile(public_path($path)));
         }

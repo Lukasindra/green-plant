@@ -4,7 +4,10 @@ namespace App\Models\Concerns;
 
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use App\Models\TransaksiMidtrans;
 use App\Support\SkemaCache;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -14,11 +17,14 @@ use Illuminate\Support\Str;
 trait DibayarViaMidtrans
 {
     public const STATUS_UNPAID = 'unpaid';
-    public const STATUS_PAID   = 'paid';
+
+    public const STATUS_PAID = 'paid';
+
     public const STATUS_FAILED = 'failed';
+
     public const STATUS_REFUNDED = 'refunded';
 
-    public function aturBatasPembayaran(?\Illuminate\Support\Carbon $batasJadwal = null): void
+    public function aturBatasPembayaran(?Carbon $batasJadwal = null): void
     {
         if (SkemaCache::adaKolom($this->getTable(), 'pembayaran_kedaluwarsa_pada')) {
             $batas = now()->addHours((int) config('midtrans.kedaluwarsa_jam', 24));
@@ -32,12 +38,12 @@ trait DibayarViaMidtrans
     public function pembayaranKedaluwarsa(): bool
     {
         return filled($this->pembayaran_kedaluwarsa_pada)
-            && now()->greaterThanOrEqualTo(\Illuminate\Support\Carbon::parse($this->pembayaran_kedaluwarsa_pada));
+            && now()->greaterThanOrEqualTo($this->pembayaran_kedaluwarsa_pada);
     }
 
-    public function transaksiMidtrans(): \Illuminate\Database\Eloquent\Builder
+    public function transaksiMidtrans(): Builder
     {
-        return \App\Models\TransaksiMidtrans::query()
+        return TransaksiMidtrans::query()
             ->where('tipe', $this instanceof PesananProduk ? 'produk' : 'jasa')
             ->where('pesanan_id', $this->getKey());
     }
@@ -57,10 +63,10 @@ trait DibayarViaMidtrans
     /** Invoice format INV-YYYYMMDD-XXXX, diulang bila tabrakan (kolom unique). */
     public static function buatInvoiceNumber(): string
     {
-        $awalan = 'INV-' . now()->format('Ymd') . '-';
+        $awalan = 'INV-'.now()->format('Ymd').'-';
 
         for ($i = 0; $i < 5; $i++) {
-            $invoice = $awalan . strtoupper(Str::random(4));
+            $invoice = $awalan.strtoupper(Str::random(4));
 
             if (! self::invoiceSudahDipakai($invoice)) {
                 return $invoice;
@@ -68,7 +74,7 @@ trait DibayarViaMidtrans
         }
 
         // Serangan keberuntungan terakhir: tambah kata acak yang lebih panjang
-        return $awalan . strtoupper(Str::random(8));
+        return $awalan.strtoupper(Str::random(8));
     }
 
     /**

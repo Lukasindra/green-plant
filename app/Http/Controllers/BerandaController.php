@@ -6,8 +6,8 @@ use App\Models\Akun;
 use App\Models\Jasa;
 use App\Models\Produk;
 use Illuminate\Database\QueryException;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class BerandaController extends Controller
 {

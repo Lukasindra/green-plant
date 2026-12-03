@@ -8,7 +8,7 @@
         <x-gambar-produk :foto="$produk->foto" />
         @if ($produk->stok === 0)
             <span class="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">Habis</span>
-        @elseif ($produk->stok <= \App\Models\Produk::BATAS_STOK_RENDAH)
+        @elseif ($produk->stokRendah())
             <span class="absolute left-2 top-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">Tersisa {{ number_format($produk->stok) }}</span>
         @else
             <span class="absolute left-2 top-2 rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-800">Tersedia {{ number_format($produk->stok, 0, ',', '.') }} unit</span>

@@ -13,12 +13,12 @@ class KeranjangController extends Controller
 
     public function index(): View
     {
-        $cart   = session('cart', []);
+        $cart = session('cart', []);
         $produk = Produk::with('kategori')->whereIn('id', array_keys($cart))->get()->keyBy('id');
 
-        $baris  = [];
+        $baris = [];
         $bersih = [];
-        $total  = 0;
+        $total = 0;
         $perubahanStok = [];
 
         foreach ($cart as $id => $qty) {
@@ -41,8 +41,8 @@ class KeranjangController extends Controller
             $bersih[$id] = $qty;
 
             $subtotal = $p->harga * $qty;              // harga selalu dihitung dari database
-            $total   += $subtotal;
-            $baris[]  = ['produk' => $p, 'qty' => $qty, 'subtotal' => $subtotal];
+            $total += $subtotal;
+            $baris[] = ['produk' => $p, 'qty' => $qty, 'subtotal' => $subtotal];
         }
 
         if ($bersih !== $cart) {
@@ -56,13 +56,13 @@ class KeranjangController extends Controller
     {
         $data = $request->validate([
             'produk_id' => ['required', 'integer', 'exists:produk,id'],
-            'qty'       => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
 
         $produk = Produk::findOrFail($data['produk_id']);
         $tambah = (int) ($data['qty'] ?? 1);
-        $cart   = session('cart', []);
-        $sudah  = $cart[$produk->id] ?? 0;
+        $cart = session('cart', []);
+        $sudah = $cart[$produk->id] ?? 0;
 
         if ($sudah + $tambah > $produk->stok) {
             return back()->with('error', "Stok {$produk->nama} tidak mencukupi.");
@@ -78,8 +78,8 @@ class KeranjangController extends Controller
     {
         $data = $request->validate([
             'produk_id' => ['required', 'integer', 'exists:produk,id'],
-            'aksi'      => ['required', 'in:tambah,kurang,atur'],
-            'qty'       => ['required_if:aksi,atur', 'nullable', 'integer', 'min:1', 'max:1000'],
+            'aksi' => ['required', 'in:tambah,kurang,atur'],
+            'qty' => ['required_if:aksi,atur', 'nullable', 'integer', 'min:1', 'max:1000'],
         ], [
             'qty.required_if' => 'Masukkan jumlah produk.',
             'qty.integer' => 'Jumlah produk harus berupa bilangan bulat.',
@@ -88,14 +88,14 @@ class KeranjangController extends Controller
         ]);
 
         $produk = Produk::findOrFail($data['produk_id']);
-        $cart   = session('cart', []);
+        $cart = session('cart', []);
 
         if (! isset($cart[$produk->id])) {
             return back();
         }
 
         if ($data['aksi'] === 'tambah') {
-            if ($cart[$produk->id] + 1 > $produk->stok) {
+            if ($produk->stok < $cart[$produk->id] + 1) {
                 return back()->with('error', "Stok {$produk->nama} hanya {$produk->stok}.");
             }
             $cart[$produk->id]++;

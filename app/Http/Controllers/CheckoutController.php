@@ -41,7 +41,7 @@ class CheckoutController extends Controller
 
         $produk = Produk::whereIn('id', array_keys($cart))->get()->keyBy('id');
 
-        $baris    = [];
+        $baris = [];
         $subtotal = 0;
 
         foreach ($cart as $id => $qty) {
@@ -49,9 +49,9 @@ class CheckoutController extends Controller
             if (! $p) {
                 continue;
             }
-            $qty      = (int) $qty;
-            $sub      = $p->harga * $qty;
-            $baris[]  = ['produk' => $p, 'qty' => $qty, 'subtotal' => $sub];
+            $qty = (int) $qty;
+            $sub = $p->harga * $qty;
+            $baris[] = ['produk' => $p, 'qty' => $qty, 'subtotal' => $sub];
             $subtotal += $sub;
         }
 
@@ -76,7 +76,7 @@ class CheckoutController extends Controller
     private function customerAtauTolak(): Customer
     {
         /** @var Akun $akun */
-        $akun     = Auth::user();
+        $akun = Auth::user();
         $customer = $akun->customer;
         abort_if(! $customer, 403, 'Checkout hanya untuk akun customer.');
 
@@ -105,13 +105,13 @@ class CheckoutController extends Controller
         $ongkir = Toko::ongkir();
 
         return view('checkout.index', [
-            'baris'          => $baris,
-            'subtotal'       => $subtotal,
-            'ongkir'         => $ongkir,
-            'total'          => $subtotal + $ongkir,
-            'alamat'         => $customer->alamat,
+            'baris' => $baris,
+            'subtotal' => $subtotal,
+            'ongkir' => $ongkir,
+            'total' => $subtotal + $ongkir,
+            'alamat' => $customer->alamat,
             'produkTerpilih' => $terpilih,
-            'ringkasan'      => $this->tandaRingkasan($customer, $baris, $ongkir),
+            'ringkasan' => $this->tandaRingkasan($customer, $baris, $ongkir),
         ]);
     }
 
@@ -128,19 +128,19 @@ class CheckoutController extends Controller
         }
 
         $subtotal = $produk->harga * $qty;
-        $ongkir   = Toko::ongkir();
-        $baris    = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
+        $ongkir = Toko::ongkir();
+        $baris = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
 
         return view('checkout.index', [
-            'baris'        => $baris,
-            'subtotal'     => $subtotal,
-            'ongkir'       => $ongkir,
-            'total'        => $subtotal + $ongkir,
-            'alamat'       => $customer->alamat,
-            'langsung'     => true,
-            'qtyLangsung'  => $qty,
-            'formAction'   => route('checkout.langsung.store', $produk),
-            'ringkasan'    => $this->tandaRingkasan($customer, $baris, $ongkir),
+            'baris' => $baris,
+            'subtotal' => $subtotal,
+            'ongkir' => $ongkir,
+            'total' => $subtotal + $ongkir,
+            'alamat' => $customer->alamat,
+            'langsung' => true,
+            'qtyLangsung' => $qty,
+            'formAction' => route('checkout.langsung.store', $produk),
+            'ringkasan' => $this->tandaRingkasan($customer, $baris, $ongkir),
         ]);
     }
 
@@ -150,10 +150,10 @@ class CheckoutController extends Controller
 
         $data = $request->validate([
             'alamat_pengiriman' => ['required', 'string', 'max:500'],
-            'payment_provider'  => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
+            'payment_provider' => ['nullable', 'string', 'in:'.implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
-            'payment_provider.in'        => 'Metode pembayaran yang dipilih tidak valid.',
+            'payment_provider.in' => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $terpilih = $this->ambilTerpilih($request);
@@ -197,13 +197,13 @@ class CheckoutController extends Controller
 
         $data = $request->validate([
             'alamat_pengiriman' => ['required', 'string', 'max:500'],
-            'qty'               => ['required', 'integer', 'min:1', 'max:1000'],
-            'payment_provider'  => ['nullable', 'string', 'in:' . implode(',', MidtransCoreService::PROVIDERS)],
+            'qty' => ['required', 'integer', 'min:1', 'max:1000'],
+            'payment_provider' => ['nullable', 'string', 'in:'.implode(',', MidtransCoreService::PROVIDERS)],
         ], [
             'alamat_pengiriman.required' => 'Alamat pengiriman wajib diisi.',
-            'qty.required'               => 'Jumlah pembelian wajib diisi.',
-            'qty.min'                    => 'Jumlah pembelian minimal 1.',
-            'payment_provider.in'        => 'Metode pembayaran yang dipilih tidak valid.',
+            'qty.required' => 'Jumlah pembelian wajib diisi.',
+            'qty.min' => 'Jumlah pembelian minimal 1.',
+            'payment_provider.in' => 'Metode pembayaran yang dipilih tidak valid.',
         ]);
 
         $qty = (int) $data['qty'];
@@ -214,8 +214,8 @@ class CheckoutController extends Controller
         }
 
         $subtotal = $produk->harga * $qty;
-        $baris    = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
-        $ongkir   = Toko::ongkir();
+        $baris = [['produk' => $produk, 'qty' => $qty, 'subtotal' => $subtotal]];
+        $ongkir = Toko::ongkir();
         if (! $this->ringkasanSesuai($request, $customer, $baris, $ongkir)) {
             return redirect()->route('checkout.langsung', ['produk' => $produk, 'qty' => $qty])
                 ->with('error', 'Ringkasan pesanan perlu dikonfirmasi ulang. Periksa jumlah, harga, dan ongkir sebelum melanjutkan.')
@@ -247,8 +247,8 @@ class CheckoutController extends Controller
     }
 
     /**
-     * @param list<array{produk: Produk, qty: int, subtotal: int}> $baris
-     * @param list<int> $hapusDariKeranjang
+     * @param  list<array{produk: Produk, qty: int, subtotal: int}>  $baris
+     * @param  list<int>  $hapusDariKeranjang
      */
     private function prosesCheckout(Customer $customer, string $alamatPengiriman, array $baris, int $subtotal, int $ongkir, array $hapusDariKeranjang, ?string $paymentProvider = null): RedirectResponse
     {
@@ -259,14 +259,14 @@ class CheckoutController extends Controller
                 $punyaStatusPesanan = Schema::hasColumn('pesanan_produk', 'status_pesanan');
 
                 $pesanan = new PesananProduk([
-                    'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),
-                    'customer_id'       => $customer->id,
-                    'tanggal_pesan'     => now('Asia/Jakarta')->toDateString(),
+                    'kode' => 'PRD-'.now()->format('ymd').'-'.strtoupper(Str::random(4)),
+                    'customer_id' => $customer->id,
+                    'tanggal_pesan' => now('Asia/Jakarta')->toDateString(),
                     'alamat_pengiriman' => $alamatPengiriman,
                 ]);
                 $pesanan->invoice_number = $pesanan->buatInvoiceNumber();
-                $pesanan->ongkir         = $ongkir;
-                $pesanan->total_bayar    = $subtotal + $ongkir;
+                $pesanan->ongkir = $ongkir;
+                $pesanan->total_bayar = $subtotal + $ongkir;
                 $pesanan->status_pembayaran = PesananProduk::STATUS_UNPAID;
                 $pesanan->aturBatasPembayaran();
 
@@ -279,10 +279,10 @@ class CheckoutController extends Controller
                 foreach ($baris as $b) {
                     DetailPesananProduk::create([
                         'pesanan_produk_id' => $pesanan->id,
-                        'produk_id'         => $b['produk']->id,
-                        'qty'               => $b['qty'],
-                        'harga'             => $b['produk']->harga,   // harga saat transaksi
-                        'subtotal'          => $b['subtotal'],
+                        'produk_id' => $b['produk']->id,
+                        'qty' => $b['qty'],
+                        'harga' => $b['produk']->harga,   // harga saat transaksi
+                        'subtotal' => $b['subtotal'],
                     ]);
                 }
 
@@ -321,42 +321,21 @@ class CheckoutController extends Controller
 
         $itemDetails = MidtransService::itemDetails(
             collect($baris)->map(fn ($b) => [
-                'id'    => 'produk-' . $b['produk']->id,
-                'nama'  => $b['produk']->nama,
+                'id' => 'produk-'.$b['produk']->id,
+                'nama' => $b['produk']->nama,
                 'harga' => $b['produk']->harga,
-                'qty'   => $b['qty'],
+                'qty' => $b['qty'],
             ]),
             $ongkir
         );
         $infoPelanggan = [
-            'nama'  => $akun->nama,
+            'nama' => $akun->nama,
             'email' => $akun->email,
             'no_hp' => $akun->no_hp,
         ];
 
         try {
-            $orderId = $pesanan->invoice_number;   // order_id awal = invoice_number
-
-            if ($paymentProvider !== null) {
-                $hasil = app(MidtransCoreService::class)->charge(
-                    $orderId,
-                    (int) $pesanan->total_bayar,
-                    $paymentProvider,
-                    $itemDetails,
-                    $infoPelanggan,
-                    $pesanan->pembayaran_kedaluwarsa_pada
-                );
-                app(PembayaranService::class)->simpanChargeCore($pesanan, $orderId, $hasil);
-            } else {
-                $token = app(MidtransService::class)->snapToken(
-                    $orderId,
-                    (int) $pesanan->total_bayar,
-                    $itemDetails,
-                    $infoPelanggan,
-                    $pesanan->pembayaran_kedaluwarsa_pada
-                );
-                app(PembayaranService::class)->simpanToken($pesanan, $orderId, $token);
-            }
+            app(PembayaranService::class)->buatAwal($pesanan, $paymentProvider, $itemDetails, $infoPelanggan);
         } catch (\Throwable $e) {
             // Pesanan tetap tersimpan (unpaid); user bisa memakai "Coba Bayar Ulang".
             report($e);

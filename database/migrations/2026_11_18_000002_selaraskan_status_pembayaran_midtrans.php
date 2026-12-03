@@ -64,7 +64,7 @@ return new class extends Migration
             if ($this->postgres()) {
                 DB::statement(
                     "ALTER TABLE \"{$tabel}\" ADD CONSTRAINT \"{$tabel}_status_pembayaran_check\" "
-                    . "CHECK (status_pembayaran IN ('unpaid', 'paid', 'failed'))"
+                    ."CHECK (status_pembayaran IN ('unpaid', 'paid', 'failed'))"
                 );
             }
         }
@@ -76,8 +76,8 @@ return new class extends Migration
             DB::statement('ALTER TABLE "pesanan_jasa" DROP CONSTRAINT IF EXISTS "pesanan_jasa_status_pesanan_check"');
             DB::statement(
                 'ALTER TABLE "pesanan_jasa" ADD CONSTRAINT "pesanan_jasa_status_pesanan_check" '
-                . "CHECK (status_pesanan IN ('menunggu_pembayaran', 'menunggu_konfirmasi', 'diproses', "
-                . "'dijadwalkan', 'dikerjakan', 'selesai', 'dibatalkan'))"
+                ."CHECK (status_pesanan IN ('menunggu_pembayaran', 'menunggu_konfirmasi', 'diproses', "
+                ."'dijadwalkan', 'dikerjakan', 'selesai', 'dibatalkan'))"
             );
         }
     }

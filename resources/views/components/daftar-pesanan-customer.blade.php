@@ -49,7 +49,8 @@
                             <td role="cell" class="col-span-2 text-gray-700 lg:px-4 lg:py-4">
                                 <span class="block text-xs text-gray-600 lg:hidden">Jadwal Pengerjaan</span>
                                 @if ($item->jadwal_pengerjaan)
-                                    <time datetime="{{ $item->jadwal_pengerjaan->toIso8601String() }}">{{ $item->jadwal_pengerjaan->translatedFormat('d M Y, H:i') }} WIB</time>
+                                    @php $jadwalWib = \App\Support\Waktu::wib($item->jadwal_pengerjaan); @endphp
+                                    <time datetime="{{ $jadwalWib->toIso8601String() }}">{{ $jadwalWib->translatedFormat('d M Y, H:i') }} WIB</time>
                                 @else
                                     <span class="text-gray-600">Belum dijadwalkan</span>
                                 @endif
