@@ -6,6 +6,7 @@ use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Models\Retur;
 use App\Support\CatatanPesanan;
+use App\Support\PemberitahuanRetur;
 use App\Support\SkemaCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,6 +74,7 @@ class ReturController extends Controller
                 ]);
                 $retur->detail()->createMany($rincian);
                 CatatanPesanan::catat($pesanan, 'retur_diminta');
+                DB::afterCommit(fn () => PemberitahuanRetur::kirimAdmin($retur, $pesanan));
             });
         } catch (Throwable $e) {
             if ($foto) {

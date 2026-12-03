@@ -34,6 +34,7 @@ class MutasiStokController extends Controller
 
         return response()->streamDownload(function () use ($query): void {
             $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, ['Waktu (WIB)', 'Produk', 'Tipe', 'Perubahan', 'Stok awal', 'Stok akhir', 'Jenis referensi', 'Nomor referensi', 'Catatan'], escape: '');
             foreach ($query->lazyById() as $baris) {
                 fputcsv($output, [

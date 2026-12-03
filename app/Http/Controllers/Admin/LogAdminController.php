@@ -36,6 +36,7 @@ class LogAdminController extends Controller
 
         return response()->streamDownload(function () use ($query): void {
             $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, ['Waktu (WIB)', 'ID admin', 'Aksi', 'Model', 'ID model', 'IP', 'Perubahan', 'User agent'], escape: '');
             foreach ($query->lazyByIdDesc() as $baris) {
                 $perubahan = AuditAdmin::perubahanAman($baris->model, $baris->perubahan ?? []);

@@ -27,8 +27,11 @@ class ReturController extends Controller
         abort_unless(SkemaCache::adaTabel('retur'), 503);
         $status = $request->query('status', 'diminta');
         $status = is_string($status) && isset(Retur::STATUS[$status]) ? $status : '';
-        $retur = Retur::query()->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->latest('id')->paginate(20)->withQueryString();
+        $query = Retur::query()->when($status !== '', fn ($query) => $query->where('status', $status));
+        if (SkemaCache::adaTabel('retur_detail')) {
+            $query->with('detail.produk:id,nama', 'detail.jasa:id,nama');
+        }
+        $retur = $query->latest('id')->paginate(20)->withQueryString();
 
         return view('admin.retur', compact('retur', 'status'));
     }

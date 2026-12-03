@@ -13,10 +13,18 @@
         </form>
         <ul class="divide-y divide-gray-100">
             @forelse ($retur as $item)
-                <li class="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <div>
+                <li class="flex flex-wrap items-start justify-between gap-3 py-4">
+                    <div class="min-w-0 flex-1">
                         <p class="font-semibold">Retur #{{ $item->id }} · {{ \App\Models\Retur::STATUS[$item->status] }}</p>
                         <p class="text-sm text-gray-600">{{ ucfirst($item->tipe_pesanan) }} #{{ $item->pesanan_id }}</p>
+                        <p class="mt-2 break-words text-sm text-gray-700">{{ \Illuminate\Support\Str::limit($item->alasan, 160) }}</p>
+                        @if ($item->relationLoaded('detail') && $item->detail->isNotEmpty())
+                            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-600" aria-label="Item retur">
+                                @foreach ($item->detail as $baris)
+                                    <li class="break-words">{{ $baris->qty }} × {{ $baris->nama() }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
                     </div>
                     <x-button varian="outline" :href="route('admin.pesanan.' . $item->tipe_pesanan . '.show', $item->pesanan_id) . '#judul-retur'">Lihat pengajuan</x-button>
                 </li>

@@ -17,33 +17,38 @@ class MutasiStok extends Model
         'referensi_tipe', 'referensi_id', 'catatan', 'akun_id',
     ];
 
-    /** Catat perubahan dalam transaksi yang mengunci produk. */
+    /** Panggil dalam transaksi perubahan produk agar update stok dan ledger ikut di-commit bersama. */
     public static function catat(Produk $produk, int $stokSebelum, string $tipe, ?string $referensiTipe = null, ?int $referensiId = null, ?string $catatan = null): void
     {
         if ($produk->stok === $stokSebelum || ! SkemaCache::adaTabel('mutasi_stok')) {
             return;
         }
 
-        $item = ['produk_id' => $produk->id, 'nama_produk' => $produk->nama];
-        if ($stokSebelum > 0 && ! self::where('produk_id', $produk->id)->exists()) {
-            DB::transaction(function () use ($produk, $stokSebelum, $item): void {
-                Produk::lockForUpdate()->findOrFail($produk->id, ['id']);
-                if (! self::where('produk_id', $produk->id)->exists()) {
-                    self::create([...$item, 'tipe' => 'masuk', 'qty' => $stokSebelum, 'stok_sebelum' => 0,
-                        'stok_sesudah' => $stokSebelum, 'referensi_tipe' => 'saldo_awal', 'catatan' => 'Saldo awal kartu stok.']);
-                }
-            });
-        }
-        self::create([
-            ...$item,
-            'tipe' => $tipe,
-            'qty' => $produk->stok - $stokSebelum,
-            'stok_sebelum' => $stokSebelum,
-            'stok_sesudah' => $produk->stok,
-            'referensi_tipe' => $referensiTipe,
-            'referensi_id' => $referensiId,
-            'catatan' => $catatan,
-            'akun_id' => auth()->id(),
-        ]);
+        DB::transaction(function () use ($produk, $stokSebelum, $tipe, $referensiTipe, $referensiId, $catatan): void {
+            Produk::lockForUpdate()->findOrFail($produk->id, ['id']);
+            $item = ['produk_id' => $produk->id, 'nama_produk' => $produk->nama];
+            if ($stokSebelum > 0 && ! self::where('produk_id', $produk->id)->exists()) {
+                self::create([
+                    ...$item,
+                    'tipe' => 'masuk',
+                    'qty' => $stokSebelum,
+                    'stok_sebelum' => 0,
+                    'stok_sesudah' => $stokSebelum,
+                    'referensi_tipe' => 'saldo_awal',
+                    'catatan' => 'Saldo awal kartu stok.',
+                ]);
+            }
+            self::create([
+                ...$item,
+                'tipe' => $tipe,
+                'qty' => $produk->stok - $stokSebelum,
+                'stok_sebelum' => $stokSebelum,
+                'stok_sesudah' => $produk->stok,
+                'referensi_tipe' => $referensiTipe,
+                'referensi_id' => $referensiId,
+                'catatan' => $catatan,
+                'akun_id' => auth()->id(),
+            ]);
+        });
     }
 }

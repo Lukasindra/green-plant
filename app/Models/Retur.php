@@ -69,6 +69,10 @@ class Retur extends Model
     /** @return Collection<int, array{nama: string, qty: int, harga: int}> */
     public static function itemTersedia(PesananProduk|PesananJasa $pesanan, ?int $kecuali = null): Collection
     {
+        if (! SkemaCache::adaTabel('retur') || ! SkemaCache::adaTabel('retur_detail')) {
+            return collect();
+        }
+
         $tipe = $pesanan instanceof PesananProduk ? 'produk' : 'jasa';
         $kolom = $tipe.'_id';
         $dipakai = ReturDetail::query()
@@ -90,6 +94,10 @@ class Retur extends Model
 
     public static function sisaNominal(PesananProduk|PesananJasa $pesanan, ?int $kecuali = null): int
     {
+        if (! SkemaCache::adaTabel('retur')) {
+            return 0;
+        }
+
         $terpakai = self::untukPesanan($pesanan)->whereIn('status', ['disetujui', 'diproses', 'selesai'])
             ->when($kecuali !== null, fn ($query) => $query->whereKeyNot($kecuali))->sum('nominal');
 
