@@ -41,4 +41,10 @@ return [
         'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
     ],
 
+    'supabase' => [
+        'url'              => rtrim((string) env('SUPABASE_URL', ''), '/'),
+        'service_role_key' => (string) env('SUPABASE_SERVICE_ROLE_KEY', ''),
+        'bucket'           => (string) env('SUPABASE_STORAGE_BUCKET', 'produk'),
+    ],
+
 ];

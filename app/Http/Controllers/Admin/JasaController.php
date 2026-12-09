@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DetailPesananJasa;
 use App\Models\Jasa;
 use App\Models\Kategori;
+use App\Services\SupabaseStorageService;
 use App\Support\FotoKatalog;
 use App\Support\PencarianKatalog;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,8 @@ use Illuminate\View\View;
 class JasaController extends Controller
 {
     use PencarianKatalog;
+
+    public function __construct(private SupabaseStorageService $storage) {}
 
     public function index(Request $request): View
     {
@@ -141,10 +144,15 @@ class JasaController extends Controller
             return null;
         }
 
+        $image = $request->file('foto');
+
+        if ($this->storage->aktif()) {
+            return $this->storage->unggah($image, 'services');
+        }
+
         $directory = public_path('images/jasa');
         File::ensureDirectoryExists($directory);
 
-        $image = $request->file('foto');
         $photo = $image->hashName();
         if (File::put($directory.'/'.$photo, $image->get()) === false) {
             throw \Illuminate\Validation\ValidationException::withMessages([
@@ -159,7 +167,17 @@ class JasaController extends Controller
 
     private function deletePhoto(?string $photo): void
     {
-        if ($photo === null || basename($photo) !== $photo) {
+        if ($photo === null) {
+            return;
+        }
+
+        if (preg_match('#^https?://#i', $photo)) {
+            $this->storage->hapus($photo);
+
+            return;
+        }
+
+        if (basename($photo) !== $photo) {
             return;
         }
 
