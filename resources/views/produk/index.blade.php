@@ -111,7 +111,7 @@
     </section>
 </div>
 
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     (function () {
         const slider = document.getElementById('slider-maks');
         const maksimum = document.getElementById('desktop-maks');

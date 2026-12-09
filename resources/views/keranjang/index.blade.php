@@ -133,7 +133,7 @@
     </div>
 @endif
 
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         (function () {
             var kunciPilihan = 'green-plant:keranjang:produk-tidak-dipilih';
             var pilihSemua = document.getElementById('pilih-semua-keranjang');

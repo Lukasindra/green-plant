@@ -29,7 +29,7 @@
     class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-brand-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
     Langsung ke konten
 </a>
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     try { if (localStorage.getItem('gp-admin-sidebar') === 'closed') document.documentElement.classList.add('sb-desktop-closed') } catch (e) {}
 </script>
     {{-- Backdrawer: lapisan gelap di belakang sidebar saat dibuka di layar kecil --}}
@@ -139,7 +139,7 @@
         </main>
     </div>
 
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         (function () {
             var html = document.documentElement;
             var key = 'gp-admin-sidebar';

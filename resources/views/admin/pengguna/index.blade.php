@@ -75,7 +75,7 @@
                                             class="font-medium text-brand-800 hover:text-brand-900">Edit</a>
                                         @if (auth()->user()->id !== $akun->id)
                                             <form method="POST" action="{{ route('admin.pengguna.destroy', ['pengguna' => $akun]) }}"
-                                                onsubmit="return confirm('Hapus pengguna {{ $akun->nama }}?')">
+                                                data-konfirmasi="Hapus pengguna {{ $akun->nama }}?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="font-medium text-red-700 hover:text-red-800">Hapus</button>

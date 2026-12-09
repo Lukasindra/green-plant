@@ -32,6 +32,42 @@ document.querySelectorAll('[data-lihat-sandi]').forEach((tombol) => {
     });
 });
 
+// Delegasi event global pengganti inline onclick/onchange/onsubmit (kompatibel CSP ketat tanpa unsafe-inline).
+document.addEventListener('submit', (event) => {
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    const pesan = form?.dataset.konfirmasi;
+    if (pesan && !window.confirm(pesan)) {
+        event.preventDefault();
+    }
+});
+
+document.addEventListener('change', (event) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target?.hasAttribute('data-auto-submit') && 'form' in target && target.form instanceof HTMLFormElement) {
+        target.form.submit();
+    }
+});
+
+document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) {
+        return;
+    }
+
+    const tombolSandi = target.closest('[data-toggle-password]');
+    if (tombolSandi instanceof HTMLElement) {
+        const kolom = document.getElementById(tombolSandi.dataset.togglePassword ?? '');
+        if (kolom instanceof HTMLInputElement) {
+            kolom.type = kolom.type === 'password' ? 'text' : 'password';
+        }
+        return;
+    }
+
+    if (target.closest('[data-cetak-halaman]')) {
+        window.print();
+    }
+});
+
 function pasangEstimasiJasa(form) {
     const jumlah = form.elements.qty;
     const estimasi = form.querySelector('#estimasi-jasa');

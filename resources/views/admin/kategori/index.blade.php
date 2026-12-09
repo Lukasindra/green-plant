@@ -62,7 +62,7 @@
                                 <td class="px-5 py-3">
                                     <div class="flex items-center justify-end gap-3">
                                         <a href="{{ route('admin.kategori.edit', $item) }}" class="font-medium text-brand-800 hover:text-brand-900">Edit</a>
-                                        <form method="POST" action="{{ route('admin.kategori.destroy', $item) }}" onsubmit="return confirm('Yakin ingin menghapus kategori {{ $item->nama }}?')">
+                                        <form method="POST" action="{{ route('admin.kategori.destroy', $item) }}" data-konfirmasi="Yakin ingin menghapus kategori {{ $item->nama }}?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="font-medium text-red-700 hover:text-red-800">Hapus</button>

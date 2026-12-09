@@ -26,7 +26,7 @@
     </details>
 
     @once
-        <script>
+        <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
             // Tutup panel lonceng saat klik di luar atau tombol Esc
             document.addEventListener('click', function (e) {
                 document.querySelectorAll('details[data-lonceng][open]').forEach(function (d) {

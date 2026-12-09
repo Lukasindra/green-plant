@@ -50,7 +50,7 @@
     @can('batalkan', $pesanan)
         @if ($bisaBayar)
             <form method="POST" action="{{ route($jasa ? 'pesanan-jasa.batalkan' : 'pesanan.batalkan', $pesanan) }}" class="mt-4"
-                onsubmit="return confirm('Batalkan pesanan ini?')">
+                data-konfirmasi="Batalkan pesanan ini?">
                 @csrf
                 <x-button varian="danger" ukuran="sm">Batalkan Pesanan</x-button>
             </form>

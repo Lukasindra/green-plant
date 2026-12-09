@@ -22,7 +22,7 @@
     <main class="mx-auto max-w-3xl px-4 py-8">
         <div class="tanpa-cetak mb-4 flex items-center justify-between gap-2">
             <a href="@yield('kembali', url('/'))" class="text-sm text-brand-700 hover:underline">&larr; Kembali</a>
-            <button id="cetak-invoice" type="button" onclick="window.print()"
+            <button id="cetak-invoice" type="button" data-cetak-halaman
                 class="rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
                 Cetak / Simpan PDF
             </button>

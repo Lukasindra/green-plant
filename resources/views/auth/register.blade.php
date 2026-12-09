@@ -113,7 +113,7 @@
                 placeholder="Password (minimal 8 karakter)" required autocomplete="new-password"
                 class="w-full rounded-lg border {{ $errors->has('password') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-10 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
             <button type="button" aria-label="Tampilkan password"
-                onclick="var el = document.getElementById('password'); el.type = el.type === 'password' ? 'text' : 'password';"
+                data-toggle-password="password"
                 class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
@@ -138,7 +138,7 @@
                 placeholder="Konfirmasi Password" required autocomplete="new-password"
                 class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
             <button type="button" aria-label="Tampilkan konfirmasi password"
-                onclick="var el = document.getElementById('password_confirmation'); el.type = el.type === 'password' ? 'text' : 'password';"
+                data-toggle-password="password_confirmation"
                 class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />

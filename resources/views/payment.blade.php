@@ -279,7 +279,7 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
 <script src="{{ $snapUrl }}" data-client-key="{{ $clientKey }}"></script>
 @endif
 
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     (function() {
         // 1. Tombol Salin (Clipboard API + fallback untuk HTTP seperti green-plant.test)
         function salinTeks(teks) {

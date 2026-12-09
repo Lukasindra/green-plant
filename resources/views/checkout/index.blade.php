@@ -64,7 +64,7 @@
     </section>
 </form>
 
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     (function () {
         var form = document.getElementById('form-checkout');
         var tombol = document.getElementById('tombol-bayar-checkout');

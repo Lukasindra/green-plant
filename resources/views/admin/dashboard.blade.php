@@ -149,7 +149,7 @@
 
                 <form method="GET" action="{{ route('admin.dashboard') }}">
                     <label for="periode-grafik" class="sr-only">Rentang grafik penjualan</label>
-                    <select id="periode-grafik" name="periode" onchange="this.form.submit()" title="Pilih rentang grafik"
+                    <select id="periode-grafik" name="periode" data-auto-submit title="Pilih rentang grafik"
                         class="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
                         @foreach ($periodeGrafik as $nilai => $label)
                             <option value="{{ $nilai }}" @selected($periodeAktif === $nilai)>{{ $label }}</option>

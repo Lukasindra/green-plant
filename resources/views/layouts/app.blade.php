@@ -208,7 +208,7 @@
         </div>
     </footer>
 
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         const navigasiMobile = document.getElementById('navigasi-mobile');
         navigasiMobile.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && navigasiMobile.open) {
