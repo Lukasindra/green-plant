@@ -146,8 +146,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
-    Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
-    Route::put('/profil/password', [ProfilController::class, 'password'])->name('profil.password');
+    Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update')->middleware('throttle:20,1');
+    Route::put('/profil/password', [ProfilController::class, 'password'])->name('profil.password')->middleware('throttle:6,1');
 
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')->middleware('throttle:10,1');

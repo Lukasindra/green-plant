@@ -59,6 +59,7 @@ class ProfilController extends Controller
         ]);
 
         $request->user()->update(['password' => Hash::make($data['password'])]);
+        $request->session()->regenerate();
 
         return back()->with('status', 'Password berhasil diperbarui.');
     }

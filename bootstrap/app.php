@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Percayai header reverse proxy (Railway, Cloudflare, dll.) agar deteksi HTTPS/IP akurat.
         $middleware->trustProxies(at: '*');
 
+        // Pasang header keamanan HTTP (CSP, HSTS, X-Frame-Options, nosniff, dll.) secara global.
+        $middleware->append(\App\Http\Middleware\HeaderKeamanan::class);
+
         $middleware->alias([
             'role' => \App\Http\Middleware\PastikanPeran::class,
         ]);
