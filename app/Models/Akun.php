@@ -3,11 +3,11 @@
 namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
+use App\Support\SkemaCache;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Facades\Schema;
 
 class Akun extends Authenticatable
 {
@@ -48,7 +48,7 @@ class Akun extends Authenticatable
      */
     public function favoritTampil(array $produkIds): array
     {
-        if (! $this->isCustomer() || $produkIds === [] || ! Schema::hasTable('produk_favorit')) {
+        if (! $this->isCustomer() || $produkIds === [] || ! SkemaCache::adaTabel('produk_favorit')) {
             return [];
         }
 

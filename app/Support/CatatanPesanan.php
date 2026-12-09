@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\RiwayatPesanan;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Pencatat riwayat status pesanan.
@@ -16,7 +15,7 @@ class CatatanPesanan
     public static function catat($pesanan, string $status, ?string $keterangan = null, ?int $aktorId = null): void
     {
         try {
-            if (! Schema::hasTable('riwayat_pesanan')) {
+            if (! SkemaCache::adaTabel('riwayat_pesanan')) {
                 return;
             }
 

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Jasa;
 use App\Models\Produk;
 use App\Support\SeoPublik;
-use Illuminate\Support\Facades\Schema;
+use App\Support\SkemaCache;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SitemapController extends Controller
@@ -21,7 +21,7 @@ class SitemapController extends Controller
             }
 
             foreach (['produk' => Produk::class, 'jasa' => Jasa::class] as $tipe => $model) {
-                if (Schema::hasTable((new $model)->getTable())) {
+                if (SkemaCache::adaTabel((new $model)->getTable())) {
                     foreach ($model::query()->select('id')->lazyById() as $item) {
                         $this->tulisUrl(SeoPublik::url($tipe.'.show', [$item]));
                     }

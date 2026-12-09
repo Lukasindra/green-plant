@@ -4,10 +4,10 @@ namespace App\Services;
 
 use App\Models\Jasa;
 use App\Models\PesananJasa;
+use App\Support\SkemaCache;
 use App\Support\Toko;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class JadwalJasa
@@ -128,7 +128,7 @@ class JadwalJasa
     /** @param list<int> $jasaIds */
     private function pesananAktif(array $jasaIds): Builder
     {
-        $punyaBatas = Schema::hasColumn('pesanan_jasa', 'pembayaran_kedaluwarsa_pada');
+        $punyaBatas = SkemaCache::adaKolom('pesanan_jasa', 'pembayaran_kedaluwarsa_pada');
 
         return PesananJasa::query()
             ->whereNotIn('status_pesanan', ['dibatalkan', 'selesai'])

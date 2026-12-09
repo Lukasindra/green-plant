@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\PesananJasa;
 use App\Services\PembayaranService;
+use App\Support\SkemaCache;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 
 class PesananJasaController extends Controller
 {
@@ -28,7 +28,7 @@ class PesananJasaController extends Controller
 
         $pesanan->load('detail.jasa');
 
-        if (Schema::hasTable('riwayat_pesanan')) {
+        if (SkemaCache::adaTabel('riwayat_pesanan')) {
             $pesanan->load('riwayat');
         }
 

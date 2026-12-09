@@ -6,8 +6,8 @@ use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\PembayaranService;
 use App\Services\ReservasiStokService;
+use App\Support\SkemaCache;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class BatalkanPesananKedaluwarsa extends Command
 {
@@ -40,13 +40,13 @@ class BatalkanPesananKedaluwarsa extends Command
         foreach (['produk' => PesananProduk::class, 'jasa' => PesananJasa::class] as $nama => $model) {
             $tabel = (new $model)->getTable();
 
-            if (! Schema::hasColumn($tabel, 'status_pesanan')) {
+            if (! SkemaCache::adaKolom($tabel, 'status_pesanan')) {
                 $this->warn("Pesanan {$nama}: kolom status_pesanan tidak ada, dilewati.");
 
                 continue;
             }
 
-            $punyaBatas = Schema::hasColumn($tabel, 'pembayaran_kedaluwarsa_pada');
+            $punyaBatas = SkemaCache::adaKolom($tabel, 'pembayaran_kedaluwarsa_pada');
             $query = $model::query()
                 ->whereIn('status_pembayaran', ['unpaid', 'failed'])
                 ->whereNotIn('status_pesanan', ['dibatalkan', 'selesai', 'dikirim', 'dijadwalkan', 'dikerjakan'])

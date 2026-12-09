@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Karyawan;
 use App\Models\PesananProduk;
 use App\Support\CatatanPesanan;
+use App\Support\SkemaCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class PengirimanController extends Controller
@@ -61,7 +61,7 @@ class PengirimanController extends Controller
 
         $pesanan->status_pesanan = 'selesai';
 
-        if (Schema::hasColumn($pesanan->getTable(), 'tanggal_selesai')) {
+        if (SkemaCache::adaKolom($pesanan->getTable(), 'tanggal_selesai')) {
             $pesanan->tanggal_selesai = now();
         }
 

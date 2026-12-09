@@ -14,12 +14,12 @@ use App\Services\PembayaranService;
 use App\Services\ReservasiStokService;
 use App\Support\CatatanPesanan;
 use App\Support\PemberitahuanPesanan;
+use App\Support\SkemaCache;
 use App\Support\Toko;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -256,7 +256,7 @@ class CheckoutController extends Controller
         // Midtrans sukses, tetapi stok sudah direservasi di sini agar tidak overselling.
         try {
             $pesanan = DB::transaction(function () use ($customer, $alamatPengiriman, $baris, $subtotal, $ongkir): PesananProduk {
-                $punyaStatusPesanan = Schema::hasColumn('pesanan_produk', 'status_pesanan');
+                $punyaStatusPesanan = SkemaCache::adaKolom('pesanan_produk', 'status_pesanan');
 
                 $pesanan = new PesananProduk([
                     'kode'              => 'PRD-' . now()->format('ymd') . '-' . strtoupper(Str::random(4)),

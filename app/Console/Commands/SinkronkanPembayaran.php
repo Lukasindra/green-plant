@@ -5,9 +5,9 @@ namespace App\Console\Commands;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
 use App\Services\PembayaranService;
+use App\Support\SkemaCache;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Rekonsiliasi pembayaran Midtrans di latar belakang.
@@ -38,9 +38,9 @@ class SinkronkanPembayaran extends Command
         foreach (['produk' => PesananProduk::class, 'jasa' => PesananJasa::class] as $nama => $model) {
             $tabel = (new $model)->getTable();
 
-            if (! Schema::hasTable($tabel)
-                || ! Schema::hasColumn($tabel, 'status_pembayaran')
-                || ! Schema::hasColumn($tabel, 'midtrans_order_id')) {
+            if (! SkemaCache::adaTabel($tabel)
+                || ! SkemaCache::adaKolom($tabel, 'status_pembayaran')
+                || ! SkemaCache::adaKolom($tabel, 'midtrans_order_id')) {
                 $this->warn("Pesanan {$nama}: kolom Midtrans belum tersedia, dilewati.");
 
                 continue;
@@ -54,7 +54,7 @@ class SinkronkanPembayaran extends Command
                 ->where('midtrans_order_id', '!=', '')
                 ->whereDate('tanggal_pesan', '>=', $batas);
 
-            if (Schema::hasColumn($tabel, 'status_pesanan')) {
+            if (SkemaCache::adaKolom($tabel, 'status_pesanan')) {
                 $query->whereNotIn('status_pesanan', ['dibatalkan']);
             }
 

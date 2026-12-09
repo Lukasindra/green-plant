@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PesananJasa;
 use App\Models\PesananProduk;
+use App\Support\SkemaCache;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -78,10 +78,10 @@ class LaporanController extends Controller
         $tanggal = 'tanggal_pesan';
 
         if ($mode === 'pembayaran') {
-            if (Schema::hasColumn($tabel, 'status_pembayaran')) {
+            if (SkemaCache::adaKolom($tabel, 'status_pembayaran')) {
                 $query->where('status_pembayaran', 'paid');
             }
-            if (Schema::hasColumn($tabel, 'tanggal_bayar')) {
+            if (SkemaCache::adaKolom($tabel, 'tanggal_bayar')) {
                 $tanggal = 'COALESCE(tanggal_bayar, tanggal_pesan)';
             }
         }

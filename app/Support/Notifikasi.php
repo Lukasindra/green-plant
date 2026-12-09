@@ -9,7 +9,6 @@ use App\Models\Produk;
 use App\Models\TransaksiMidtrans;
 use Closure;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Notifikasi lonceng, dihitung langsung dari data pesanan (tanpa tabel tambahan).
@@ -39,27 +38,13 @@ class Notifikasi
 
     private static function untukAdmin(): array
     {
-        $gagal = self::hitung(fn () => PesananProduk::query()->where('status_pembayaran', 'failed')->count())
-            + self::hitung(fn () => PesananJasa::query()->where('status_pembayaran', 'failed')->count());
-
-        $siapKirim = self::hitung(fn () => PesananProduk::query()
-            ->where('status_pembayaran', 'paid')
-            ->whereIn('status_pesanan', ['dibayar', 'diproses', 'menunggu_pembayaran'])
-            ->count());
-
-        $perluJadwal = self::hitung(fn () => PesananJasa::query()
-            ->where('status_pembayaran', 'paid')
-            ->whereNotIn('status_pesanan', ['dijadwalkan', 'dikerjakan', 'selesai', 'dibatalkan'])
-            ->count());
+        [$gagalProduk, $siapKirim, $perluTindakan] = self::ringkasPesananProduk();
+        [$gagalJasa, $perluJadwal] = self::ringkasPesananJasa();
+        $gagal = $gagalProduk + $gagalJasa;
 
         $stokRendah = self::hitung(fn () => Produk::query()->where('stok', '<=', self::BATAS_STOK_RENDAH)->count());
-
-        $perluTindakan = self::hitung(fn () => PesananProduk::query()
-            ->where('status_pesanan', 'perlu_tindakan')
-            ->where('status_pembayaran', '!=', 'refunded')
-            ->count());
-        $perluTinjau = Schema::hasTable('transaksi_midtrans')
-            ? TransaksiMidtrans::query()->where('perlu_tinjau', true)->count()
+        $perluTinjau = SkemaCache::adaTabel('transaksi_midtrans')
+            ? self::hitung(fn () => TransaksiMidtrans::query()->where('perlu_tinjau', true)->count())
             : 0;
 
         return self::susun([
@@ -70,6 +55,76 @@ class Notifikasi
             ['Jasa perlu dijadwalkan', 'Sudah dibayar, belum ada jadwal pengerjaan', $perluJadwal, route('admin.pesanan.index', ['tipe' => 'jasa', 'status' => 'paid'])],
             ['Produk stok menipis', 'Stok '.self::BATAS_STOK_RENDAH.' atau kurang', $stokRendah, route('admin.produk.index')],
         ]);
+    }
+
+    /** @return array{0: int, 1: int, 2: int} [gagal, siapKirim, perluTindakan] */
+    private static function ringkasPesananProduk(): array
+    {
+        if (! SkemaCache::adaTabel('pesanan_produk')) {
+            return [0, 0, 0];
+        }
+
+        $punyaStatus = SkemaCache::adaKolom('pesanan_produk', 'status_pesanan');
+
+        try {
+            if (! $punyaStatus) {
+                $gagal = (int) PesananProduk::query()->where('status_pembayaran', 'failed')->count();
+
+                return [$gagal, 0, 0];
+            }
+
+            $baris = PesananProduk::query()->toBase()
+                ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'failed' THEN 1 ELSE 0 END), 0) AS gagal")
+                ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'paid' AND status_pesanan IN ('dibayar', 'diproses', 'menunggu_pembayaran') THEN 1 ELSE 0 END), 0) AS siap_kirim")
+                ->selectRaw("COALESCE(SUM(CASE WHEN status_pesanan = 'perlu_tindakan' AND status_pembayaran != 'refunded' THEN 1 ELSE 0 END), 0) AS perlu_tindakan")
+                ->first();
+
+            return [
+                (int) ($baris->gagal ?? 0),
+                (int) ($baris->siap_kirim ?? 0),
+                (int) ($baris->perlu_tindakan ?? 0),
+            ];
+        } catch (QueryException $e) {
+            if (! app()->runningUnitTests()) {
+                report($e);
+            }
+
+            return [0, 0, 0];
+        }
+    }
+
+    /** @return array{0: int, 1: int} [gagal, perluJadwal] */
+    private static function ringkasPesananJasa(): array
+    {
+        if (! SkemaCache::adaTabel('pesanan_jasa')) {
+            return [0, 0];
+        }
+
+        $punyaStatus = SkemaCache::adaKolom('pesanan_jasa', 'status_pesanan');
+
+        try {
+            if (! $punyaStatus) {
+                $gagal = (int) PesananJasa::query()->where('status_pembayaran', 'failed')->count();
+
+                return [$gagal, 0];
+            }
+
+            $baris = PesananJasa::query()->toBase()
+                ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'failed' THEN 1 ELSE 0 END), 0) AS gagal")
+                ->selectRaw("COALESCE(SUM(CASE WHEN status_pembayaran = 'paid' AND status_pesanan IS NOT NULL AND status_pesanan NOT IN ('dijadwalkan', 'dikerjakan', 'selesai', 'dibatalkan') THEN 1 ELSE 0 END), 0) AS perlu_jadwal")
+                ->first();
+
+            return [
+                (int) ($baris->gagal ?? 0),
+                (int) ($baris->perlu_jadwal ?? 0),
+            ];
+        } catch (QueryException $e) {
+            if (! app()->runningUnitTests()) {
+                report($e);
+            }
+
+            return [0, 0];
+        }
     }
 
     private static function untukKurir(Akun $akun): array

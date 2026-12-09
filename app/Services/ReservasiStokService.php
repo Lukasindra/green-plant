@@ -6,8 +6,8 @@ use App\Exceptions\StokTidakCukup;
 use App\Models\PesananProduk;
 use App\Models\Produk;
 use App\Models\ReservasiStok;
+use App\Support\SkemaCache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Reservasi stok saat checkout.
@@ -27,7 +27,7 @@ class ReservasiStokService
 
     public function tersedia(): bool
     {
-        return Schema::hasTable('reservasi_stok');
+        return SkemaCache::adaTabel('reservasi_stok');
     }
 
     /**
