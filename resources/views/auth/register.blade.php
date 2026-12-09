@@ -3,18 +3,20 @@
 @section('judul', 'Registrasi')
 
 @section('panel_kiri')
-<div class="relative isolate hidden flex-col justify-start overflow-hidden bg-[#e2ece2] p-10 md:flex">
+<div class="relative isolate hidden flex-col justify-start overflow-hidden bg-[#e2ece2] p-9 md:flex">
     <img src="{{ asset('images/brand/auth-register.webp') }}"
         alt="" aria-hidden="true"
-        class="absolute inset-0 -z-10 h-full w-full object-cover object-bottom">
+        class="absolute inset-0 -z-20 h-full w-full object-cover object-bottom">
+    <div aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-60 bg-gradient-to-b from-[#e4eee4]/90 via-[#e4eee4]/50 to-transparent"></div>
 
     <div>
         <x-logo />
     </div>
 
-    <div class="mt-14 max-w-xs">
-        <h2 class="text-3xl font-bold leading-tight text-brand-900">Bergabung<br>bersama kami</h2>
-        <p class="mt-3 text-sm leading-relaxed text-brand-900/80">
+    <div class="mt-7 max-w-[17rem]">
+        <h2 class="text-3xl font-bold leading-tight tracking-tight text-brand-900">Bergabung<br>bersama kami</h2>
+        <p class="mt-2.5 text-balance text-sm leading-relaxed text-brand-900/80">
             Buat akun untuk mulai berbelanja tanaman dan perlengkapan taman favorit Anda.
         </p>
     </div>
@@ -22,7 +24,7 @@
 @endsection
 
 @section('isi')
-<h1 class="text-2xl font-bold text-brand-900">Registrasi</h1>
+<h1 class="text-2xl font-bold tracking-tight text-brand-900">Registrasi</h1>
 <p class="mt-1 text-sm text-gray-500">Buat akun baru untuk melanjutkan</p>
 
 <form method="POST" action="{{ route('daftar') }}" class="mt-5 space-y-3">
@@ -39,7 +41,7 @@
             </span>
             <input id="nama" type="text" name="nama" value="{{ old('nama') }}"
                 placeholder="Nama Lengkap" required autofocus autocomplete="name"
-                class="w-full rounded-lg border {{ $errors->has('nama') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                class="block h-11 w-full rounded-xl border {{ $errors->has('nama') ? 'border-red-400' : 'border-gray-200' }} bg-white pl-10 pr-3.5 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">
         </div>
         @error('nama')
             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -57,7 +59,7 @@
             </span>
             <input id="email" type="email" name="email" value="{{ old('email') }}"
                 placeholder="Email" required autocomplete="email"
-                class="w-full rounded-lg border {{ $errors->has('email') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                class="block h-11 w-full rounded-xl border {{ $errors->has('email') ? 'border-red-400' : 'border-gray-200' }} bg-white pl-10 pr-3.5 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">
         </div>
         @error('email')
             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -75,7 +77,7 @@
             </span>
             <input id="no_hp" type="tel" name="no_hp" value="{{ old('no_hp') }}"
                 placeholder="Nomor Handphone (opsional)" inputmode="tel" autocomplete="tel"
-                class="w-full rounded-lg border {{ $errors->has('no_hp') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                class="block h-11 w-full rounded-xl border {{ $errors->has('no_hp') ? 'border-red-400' : 'border-gray-200' }} bg-white pl-10 pr-3.5 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">
         </div>
         @error('no_hp')
             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -86,14 +88,14 @@
     <div>
         <label for="alamat" class="sr-only">Alamat Lengkap</label>
         <div class="relative">
-            <span class="pointer-events-none absolute left-0 top-3 flex items-center pl-3.5 text-gray-400" aria-hidden="true">
+            <span class="pointer-events-none absolute left-0 top-3.5 flex items-center pl-3.5 text-gray-400" aria-hidden="true">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
                 </svg>
             </span>
             <textarea id="alamat" name="alamat" rows="2" placeholder="Alamat Lengkap (opsional)"
-                class="w-full rounded-lg border {{ $errors->has('alamat') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">{{ old('alamat') }}</textarea>
+                class="block w-full resize-none rounded-xl border {{ $errors->has('alamat') ? 'border-red-400' : 'border-gray-200' }} bg-white py-3 pl-10 pr-3.5 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">{{ old('alamat') }}</textarea>
         </div>
         @error('alamat')
             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -111,10 +113,10 @@
             </span>
             <input id="password" type="password" name="password"
                 placeholder="Password (minimal 8 karakter)" required autocomplete="new-password"
-                class="w-full rounded-lg border {{ $errors->has('password') ? 'border-red-400' : 'border-gray-300' }} bg-white py-2.5 pl-10 pr-10 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                class="block h-11 w-full rounded-xl border {{ $errors->has('password') ? 'border-red-400' : 'border-gray-200' }} bg-white pl-10 pr-10 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">
             <button type="button" aria-label="Tampilkan password"
                 data-toggle-password="password"
-                class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600">
+                class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition hover:text-gray-600">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
                 </svg>
@@ -136,10 +138,10 @@
             </span>
             <input id="password_confirmation" type="password" name="password_confirmation"
                 placeholder="Konfirmasi Password" required autocomplete="new-password"
-                class="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600">
+                class="block h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-800 transition placeholder:text-gray-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15">
             <button type="button" aria-label="Tampilkan konfirmasi password"
                 data-toggle-password="password_confirmation"
-                class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600">
+                class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition hover:text-gray-600">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
                 </svg>
@@ -147,7 +149,9 @@
         </div>
     </div>
 
-    <x-button class="mt-2 w-full py-2.5">Daftar</x-button>
+    <div class="pt-1.5">
+        <x-button class="h-11 w-full rounded-xl text-sm font-semibold shadow-xs">Daftar</x-button>
+    </div>
 </form>
 
 <p class="mt-5 text-center text-sm text-gray-500">
