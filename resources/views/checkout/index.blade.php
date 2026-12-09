@@ -12,7 +12,7 @@
 </div>
 
 <form id="form-checkout" method="POST" action="{{ $formAction ?? route('checkout.store') }}"
-      class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
+      class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,.85fr)]">
     @csrf
     <input type="hidden" name="ringkasan" value="{{ $ringkasan }}">
     @if (! empty($langsung))
@@ -24,7 +24,7 @@
         @endforeach
     @endif
 
-    <div class="space-y-5">
+    <div class="min-w-0 space-y-5">
         <section class="rounded-xl border border-gray-200 bg-white p-5 lg:p-6">
             <h2 class="mb-3 text-base font-semibold text-gray-900">1. Alamat Pengiriman</h2>
             <x-textarea nama="alamat_pengiriman" label="Alamat pengiriman" :baris="3" required>{{ old('alamat_pengiriman', $alamat) }}</x-textarea>
@@ -37,7 +37,7 @@
         </section>
     </div>
 
-    <section class="rounded-xl border border-brand-200 bg-white p-5 lg:sticky lg:top-6 lg:p-6">
+    <section class="min-w-0 rounded-xl border border-brand-200 bg-white p-5 lg:sticky lg:top-6 lg:p-6">
         <h2 class="mb-3 text-base font-semibold text-gray-900">Ringkasan Pesanan</h2>
         <ul class="divide-y divide-gray-100 text-sm">
             @foreach ($baris as $b)

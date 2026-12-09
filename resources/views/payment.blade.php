@@ -54,8 +54,8 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
     data-url-detail="{{ $detail }}"
     data-url-kembali="{{ route('payment.show', $parameter) }}"
     data-snap-token="{{ $bisaBukaSnap ? $pesanan->snap_token : '' }}"
-    class="grid items-start gap-5 lg:grid-cols-[minmax(22rem,.8fr)_minmax(0,1fr)] lg:gap-6">
-    <div class="space-y-5 lg:order-2">
+    class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(22rem,.8fr)_minmax(0,1fr)] lg:gap-6">
+    <div class="min-w-0 space-y-5 lg:order-2">
         <section class="rounded-xl border border-brand-200 bg-white p-5 lg:p-6" aria-labelledby="judul-bayar">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
                 <div>
