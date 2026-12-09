@@ -3,29 +3,26 @@
 @section('judul', 'Registrasi')
 
 @section('panel_kiri')
-<div class="relative isolate hidden flex-col justify-start overflow-hidden bg-[#e2ece2] p-9 md:flex">
+<div class="relative isolate hidden flex-col items-center justify-start overflow-hidden bg-[#e2ece2] px-9 pt-12 text-center md:flex">
     <img src="{{ asset('images/brand/auth-register.webp') }}"
         alt="" aria-hidden="true"
         class="absolute inset-0 -z-20 h-full w-full object-cover object-bottom">
     <div aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-60 bg-gradient-to-b from-[#e4eee4]/90 via-[#e4eee4]/50 to-transparent"></div>
+        class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-60 bg-gradient-to-b from-[#e4eee4]/90 via-[#e4eee4]/45 to-transparent"></div>
 
-    <div>
-        <x-logo />
-    </div>
-
-    <div class="mt-7 max-w-[17rem]">
-        <h2 class="text-3xl font-bold leading-tight tracking-tight text-brand-900">Bergabung<br>bersama kami</h2>
-        <p class="mt-2.5 text-balance text-sm leading-relaxed text-brand-900/80">
-            Buat akun untuk mulai berbelanja tanaman dan perlengkapan taman favorit Anda.
-        </p>
-    </div>
+    <x-logo-icon class="h-12 w-12 text-brand-700 drop-shadow-xs" />
+    <h2 class="mt-3 text-3xl font-bold leading-tight tracking-tight text-brand-900">Bergabung bersama kami</h2>
+    <p class="mt-2 max-w-[16rem] text-balance text-sm leading-relaxed text-brand-900/80">
+        Buat akun untuk mulai berbelanja tanaman dan perlengkapan taman favorit Anda.
+    </p>
 </div>
 @endsection
 
 @section('isi')
-<h1 class="text-2xl font-bold tracking-tight text-brand-900">Registrasi</h1>
-<p class="mt-1 text-sm text-gray-500">Buat akun baru untuk melanjutkan</p>
+<div class="text-center">
+    <h1 class="text-2xl font-bold tracking-tight text-brand-900">Registrasi</h1>
+    <p class="mt-1 text-sm text-gray-500">Buat akun baru untuk melanjutkan</p>
+</div>
 
 <form method="POST" action="{{ route('daftar') }}" class="mt-5 space-y-3">
     @csrf

@@ -3,8 +3,10 @@
 @section('judul', 'Login')
 
 @section('isi')
-<h1 class="text-2xl font-bold tracking-tight text-brand-900">Login</h1>
-<p class="mt-1 text-sm text-gray-500">Selamat datang kembali!</p>
+<div class="text-center">
+    <h1 class="text-2xl font-bold tracking-tight text-brand-900">Login</h1>
+    <p class="mt-1 text-sm text-gray-500">Selamat datang kembali!</p>
+</div>
 
 @if (session('status'))
     <div class="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-sm text-brand-800">{{ session('status') }}</div>
