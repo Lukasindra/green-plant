@@ -422,7 +422,9 @@ class MidtransCoreService
         $expiryTime = null;
         if (! empty($body['expiry_time'])) {
             try {
-                $expiryTime = Carbon::parse((string) $body['expiry_time'], 'Asia/Jakarta');
+                // Midtrans mengirim expiry_time dalam WIB (+07:00); samakan ke timezone DB aplikasi (UTC).
+                $expiryTime = Carbon::parse((string) $body['expiry_time'], 'Asia/Jakarta')
+                    ->setTimezone((string) config('app.timezone', 'UTC'));
             } catch (\Throwable) {
                 $expiryTime = null;
             }

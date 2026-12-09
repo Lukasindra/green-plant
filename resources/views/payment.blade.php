@@ -40,7 +40,7 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
     </div>
 
     @if ($batasBayar && ! $dibatalkan && ! $gagal)
-    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-right">
+    <div class="w-full rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 sm:w-auto sm:text-right">
         <p class="text-[11px] font-medium uppercase tracking-wide text-amber-800">Sisa waktu bayar</p>
         <p id="hitung-mundur" data-expiry="{{ $batasBayar->toIso8601String() }}"
             class="font-mono text-lg font-bold tabular-nums text-amber-900">--:--:--</p>
@@ -112,35 +112,35 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
             </div>
             @elseif ($provider === 'mandiri' && $mandiri)
             <div class="mt-5 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3.5 border border-gray-200">
-                    <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-3.5">
+                    <div class="min-w-0 max-w-full">
                         <p class="text-xs text-gray-500">Kode Perusahaan (Biller Code)</p>
-                        <p class="mt-0.5 font-mono text-lg font-bold tracking-wider text-gray-900">{{ $mandiri['biller_code'] }}</p>
+                        <p class="mt-0.5 break-all font-mono text-base font-bold tracking-wide text-gray-900 sm:text-lg sm:tracking-wider">{{ $mandiri['biller_code'] }}</p>
                     </div>
                     <button type="button" data-salin="{{ $mandiri['biller_code'] }}"
-                        class="rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
+                        class="shrink-0 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
                         Salin
                     </button>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3.5 border border-gray-200">
-                    <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-3.5">
+                    <div class="min-w-0 max-w-full">
                         <p class="text-xs text-gray-500">Kode Bayar (Bill Key)</p>
-                        <p class="mt-0.5 font-mono text-lg font-bold tracking-wider text-brand-900">{{ $mandiri['bill_key'] }}</p>
+                        <p class="mt-0.5 break-all font-mono text-base font-bold tracking-wide text-brand-900 sm:text-lg sm:tracking-wider">{{ $mandiri['bill_key'] }}</p>
                     </div>
                     <button type="button" data-salin="{{ $mandiri['bill_key'] }}"
-                        class="rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
+                        class="shrink-0 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
                         Salin
                     </button>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3.5 border border-gray-200">
-                    <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-3.5">
+                    <div class="min-w-0 max-w-full">
                         <p class="text-xs text-gray-500">Total Tagihan</p>
-                        <p class="mt-0.5 font-mono text-lg font-bold text-gray-900">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</p>
+                        <p class="mt-0.5 font-mono text-base font-bold text-gray-900 sm:text-lg">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</p>
                     </div>
                     <button type="button" data-salin="{{ (int) $pesanan->total_bayar }}"
-                        class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-100">
+                        class="shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-100">
                         Salin Nominal
                     </button>
                 </div>
@@ -148,20 +148,20 @@ $batasBayar = $pesanan->pembayaran_kedaluwarsa_pada
             @elseif (filled($vaNumber))
             <div class="mt-5 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-3.5">
-                    <div>
+                    <div class="min-w-0 max-w-full">
                         <p class="text-xs text-gray-500">Nomor {{ $labelProvider }}</p>
-                        <p class="mt-0.5 font-mono text-xl font-bold tracking-wider text-brand-900">{{ $vaNumber }}</p>
+                        <p class="mt-0.5 break-all font-mono text-base font-bold tracking-wide text-brand-900 sm:text-xl sm:tracking-wider">{{ $vaNumber }}</p>
                     </div>
                     <button type="button" data-salin="{{ $vaNumber }}"
-                        class="rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
+                        class="shrink-0 rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-800 transition hover:bg-brand-100">
                         Salin
                     </button>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-white p-3.5">
-                    <div>
+                    <div class="min-w-0 max-w-full">
                         <p class="text-xs text-gray-500">Total Tagihan</p>
-                        <p class="mt-0.5 font-mono text-lg font-bold text-gray-900">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</p>
+                        <p class="mt-0.5 font-mono text-base font-bold text-gray-900 sm:text-lg">Rp {{ number_format($pesanan->total_bayar, 0, ',', '.') }}</p>
                     </div>
                     <button type="button" data-salin="{{ (int) $pesanan->total_bayar }}"
                         class="rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-100">

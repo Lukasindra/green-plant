@@ -126,7 +126,9 @@ class PembayaranService
                 $segar->midtrans_response = json_encode($hasil['raw'] ?? [], JSON_UNESCAPED_SLASHES);
             }
             if (! empty($hasil['expiry_time']) && SkemaCache::adaKolom($tabel, 'pembayaran_kedaluwarsa_pada')) {
-                $segar->pembayaran_kedaluwarsa_pada = $hasil['expiry_time'];
+                $segar->pembayaran_kedaluwarsa_pada = $hasil['expiry_time'] instanceof \Carbon\CarbonInterface
+                    ? $hasil['expiry_time']->copy()->setTimezone((string) config('app.timezone', 'UTC'))->toDateTimeString()
+                    : $hasil['expiry_time'];
             }
 
             $segar->save();
